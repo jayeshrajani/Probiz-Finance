@@ -8,7 +8,7 @@ const PRESETS = new Set([7, 30, 90]);
 const MAX_DAYS = 366;
 const OPEN = new Set(['new', 'contacted', 'in_progress']);
 const STATUSES = ['new', 'contacted', 'in_progress', 'won', 'lost'];
-const CHANNEL_LABEL = { web_form: 'Website forms', assistant: 'Website assistant', staff: 'Added by staff', legacy_api: 'Older forms', legacy_import: 'Older forms' };
+const CHANNEL_LABEL = { web_form: 'Website forms', assistant: 'Website assistant', staff: 'Added by staff', meta_ads: 'Meta ads', legacy_api: 'Older forms', legacy_import: 'Older forms' };
 const OWN_HOST = /(^|\.)probizfinance\.com$/;
 
 // Days are counted in India time so "today" matches the office.
@@ -68,6 +68,7 @@ function sourceLabel(lead) {
   const host = referrerHost(s.referrer);
   if (host) return host;
   if (s.channel === 'staff') return 'Added by staff';
+  if (s.channel === 'meta_ads') return s.meta?.platform ? `Meta ads / ${s.meta.platform}` : 'Meta ads';
   if (s.channel === 'legacy_api' || s.channel === 'legacy_import' || !s.channel) return 'Older forms';
   return 'Direct';
 }

@@ -31,6 +31,8 @@ const leadSchema = mongoose.Schema(
     // [{ party: 'applicant' | 'coApplicant', label, file }] named by staff on the add-lead page.
     otherDocuments: { type: mongoose.Schema.Types.Mixed, default: null },
     dedupeKey: { type: String, default: null },
+    // Ids from outside sources (meta:<Meta lead id>) so a re-imported row is recognised, merged repeats included.
+    externalIds: [String],
     repeatCount: { type: Number, default: 0 },
     lastActivityAt: { type: Date, default: null },
     // Archived leads are kept but hidden from every list and count except the admin Archived view.

@@ -234,15 +234,22 @@ async function upsertLead(ctx, refId, req) {
   const { def } = ctx;
   const doc = await def.model.findById(refId).lean();
   if (!doc) return null;
-  const s = summarize(def, doc);
+  const s = { ...summarize(def, doc), ...(ctx.overrides || {}) };
   const phone = normalizePhone(s.phone);
   const now = new Date();
-  const actor =
-    ctx.channel === 'staff'
+  const actor = ctx.importedBy
+    ? { kind: 'staff', ...ctx.importedBy }
+    : ctx.channel === 'staff'
       ? { kind: 'staff', id: req.staff?.id || null, name: req.staff?.name || null }
       : { kind: 'customer', id: ctx.userId, name: s.name };
   const source = { channel: ctx.channel, topic: ctx.meta?.topic || null, ...(ctx.meta?.source || {}) };
   if (ctx.mode === 'staff' && req.staff) source.addedBy = { id: req.staff.id, name: req.staff.name || req.staff.email || null, role: req.staff.role, persona: req.staff.persona || null };
+  // Not addedBy: sales see the leads they added, and imports are not theirs.
+  if (ctx.importedBy) source.importedBy = ctx.importedBy;
+  const externalKey = ctx.externalId || null;
+  const withExternal = (list) => (externalKey ? [...new Set([...(list || []), externalKey])] : list || []);
+  // Imported rows carry their own submission time; the duplicate window is measured from it.
+  const at = ctx.createdAt || now;
   const dedupeKey = phone ? `${def.type}:${phone}` : null;
   const signinKey = phone ? `signin:${phone}` : null;
   // A signed-in customer who proved this number with an OTP makes the lead verified.
@@ -252,13 +259,15 @@ async function upsertLead(ctx, refId, req) {
   // One transaction, locked on the duplicate key and the record: concurrent submissions from the same phone
   // produce one lead plus repeats, and the backfill cannot create a second envelope for the same record.
   return transaction(async (tx) => {
-    await tx.lock(dedupeKey && `lead:dedupe:${dedupeKey}`, signinKey && `lead:dedupe:${signinKey}`, `lead:ref:${def.type}:${refId}`);
+    await tx.lock(dedupeKey && `lead:dedupe:${dedupeKey}`, signinKey && `lead:dedupe:${signinKey}`, `lead:ref:${def.type}:${refId}`, externalKey && `lead:ext:${externalKey}`);
     const owner = await Lead.findOne({ type: def.type, refIds: refId });
     if (owner) return { lead: owner, repeat: false };
+    const imported = externalKey ? await Lead.findOne({ externalIds: externalKey }) : null;
+    if (imported) return { lead: imported, repeat: false, duplicate: true };
 
     const match =
       dedupeKey && !ctx.noMerge
-        ? await Lead.findOne({ dedupeKey, status: { $in: OPEN }, lastActivityAt: { $gte: new Date(now - DEDUPE_MS) } }).sort({ lastActivityAt: -1 })
+        ? await Lead.findOne({ dedupeKey, status: { $in: OPEN }, lastActivityAt: { $gte: new Date(at - DEDUPE_MS) } }).sort({ lastActivityAt: -1 })
         : null;
     // An archived lead stays archived; a new submission starts a fresh one.
     const existing = match && !match.archived ? match : null;
@@ -266,7 +275,8 @@ async function upsertLead(ctx, refId, req) {
       existing.refIds = [...(existing.refIds || []), refId];
       existing.refId = refId;
       existing.repeatCount = (existing.repeatCount || 0) + 1;
-      existing.lastActivityAt = now;
+      if (!existing.lastActivityAt || at > new Date(existing.lastActivityAt)) existing.lastActivityAt = at;
+      if (externalKey) existing.externalIds = withExternal(existing.externalIds);
       for (const k of ['name', 'email', 'amount', 'detail']) if (s[k]) existing[k] = String(s[k]);
       if (!existing.userId && ctx.userId) existing.userId = ctx.userId;
       if (ctx.coDocs) existing.coApplicantDocuments = { ...(existing.coApplicantDocuments || {}), ...ctx.coDocs };
@@ -303,6 +313,7 @@ async function upsertLead(ctx, refId, req) {
         ref: formatRef(def.type, signin.seq),
         convertedFrom: from,
         dedupeKey,
+        externalIds: withExternal(signin.externalIds),
         source: { ...source, previous: signin.source || null },
         lastActivityAt: now,
       });
@@ -321,7 +332,7 @@ async function upsertLead(ctx, refId, req) {
     }
 
     const seq = await nextSeq(tx, def.type);
-    const lead = await Lead.create({
+    const lead = await new Lead({
       type: def.type,
       formKey: def.formKey,
       refId,
@@ -346,9 +357,10 @@ async function upsertLead(ctx, refId, req) {
       coApplicantDocuments: ctx.coDocs || null,
       otherDocuments: ctx.otherDocs?.length ? ctx.otherDocs : null,
       dedupeKey,
+      externalIds: withExternal(),
       repeatCount: 0,
-      lastActivityAt: now,
-    });
+      lastActivityAt: at,
+    }).save(ctx.createdAt ? { createdAt: ctx.createdAt } : {});
     tx.afterCommit(async () => {
       await emit(lead, 'lead.created', actor, { refId, source });
       if (ctx.assignee) await emit(lead, 'lead.assigned', actor, assignedData(ctx, actor));
@@ -489,13 +501,16 @@ const alertLabel = (lead) => {
   return lead.ref ? `${label} (${lead.ref})` : label;
 };
 
+// Meta ad leads come in by the hundred through the admin import; no alert for those.
+const alerted = (lead) => lead.source?.channel !== 'meta_ads';
+
 on('lead.created', async function whatsappAlert(lead) {
-  await notifyNewLead(lead, alertLabel(lead));
+  if (alerted(lead)) await notifyNewLead(lead, alertLabel(lead));
 });
 
 // A mobile sign-in that turns into an application is news for the team as well.
 on('lead.converted', async function whatsappAlert(lead) {
-  await notifyNewLead(lead, alertLabel(lead));
+  if (alerted(lead)) await notifyNewLead(lead, alertLabel(lead));
 });
 
 module.exports = { installLeadIntake, upsertLead, normalizePhone, HONEYPOT, clientIp, takeMeta };

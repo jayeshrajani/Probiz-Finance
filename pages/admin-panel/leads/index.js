@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowSquareOut, DownloadSimple, MagnifyingGlass, Phone, Plus, SealCheck, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, DownloadSimple, MagnifyingGlass, Phone, Plus, SealCheck, UploadSimple, X } from "@phosphor-icons/react";
 import AdminShell, { useAdmin } from "@/components/admin/AdminShell";
 import { Empty, ErrorNote, LoadingRows, PageHeader, Pager, StatusBadge } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 const LIMIT = 25;
 const ANY = "any";
-const CHANNEL_LABEL = { web_form: "Website form", assistant: "Assistant", otp_signin: "Mobile sign-in", staff: "Staff entry", legacy_api: "Older form", legacy_import: "Imported" };
+const CHANNEL_LABEL = { web_form: "Website form", assistant: "Assistant", otp_signin: "Mobile sign-in", staff: "Staff entry", meta_ads: "Meta ads", legacy_api: "Older form", legacy_import: "Imported" };
 
 function Verified({ show }) {
   if (!show) return null;
@@ -177,6 +177,13 @@ function Leads() {
         {isAdmin && (
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting || !allCount}>
             <DownloadSimple /> {exporting ? "Exporting..." : "Export CSV"}
+          </Button>
+        )}
+        {isAdmin && (
+          <Button asChild variant="outline" size="sm">
+            <Link href="/admin-panel/leads/import">
+              <UploadSimple /> Import Meta leads
+            </Link>
           </Button>
         )}
         <Button asChild size="sm">

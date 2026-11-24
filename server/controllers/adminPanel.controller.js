@@ -21,7 +21,7 @@ const { salesProgress, parseTarget } = require('../admin/targets');
 
 const STATUSES = ['new', 'contacted', 'in_progress', 'won', 'lost'];
 const OPEN = new Set(['new', 'contacted', 'in_progress']);
-const CHANNELS = ['web_form', 'assistant', 'otp_signin', 'staff', 'legacy_api', 'legacy_import'];
+const CHANNELS = ['web_form', 'assistant', 'otp_signin', 'staff', 'meta_ads', 'legacy_api', 'legacy_import'];
 const DAY = 24 * 60 * 60 * 1000;
 const HIDDEN_FIELDS = new Set(['_id', '__v', 'password', 'deleteFlag']);
 
@@ -91,7 +91,7 @@ async function maybePurge() {
   }
 }
 
-const CHANNEL_LABEL = { web_form: 'website form', assistant: 'website assistant', otp_signin: 'mobile sign-in', staff: 'staff entry', legacy_api: 'older form', legacy_import: 'older form' };
+const CHANNEL_LABEL = { web_form: 'website form', assistant: 'website assistant', otp_signin: 'mobile sign-in', staff: 'staff entry', meta_ads: 'Meta ads import', legacy_api: 'older form', legacy_import: 'older form' };
 const VERIFIED_VIA = { signin: 'signed in with a mobile code', account: 'from their account', application: 'after applying' };
 
 // The activity feed shown on the lead page, newest first.
