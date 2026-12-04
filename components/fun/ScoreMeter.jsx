@@ -32,9 +32,12 @@ function arc(from, to) {
   return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
 }
 
-export default function ScoreMeter({ compact = false }) {
+// `value`: a real score to show (no slider); otherwise the visitor drags to explore the bands.
+export default function ScoreMeter({ compact = false, value = null }) {
   const t = useT();
-  const [score, setScore] = useState(680);
+  const [guess, setScore] = useState(680);
+  const fixed = Number.isFinite(value);
+  const score = fixed ? Math.min(MAX, Math.max(MIN, value)) : guess;
   const id = useId();
   const band = BANDS.find((b) => score <= b.to);
   const angle = ((score - MIN) / (MAX - MIN)) * 180 - 90;
@@ -65,21 +68,25 @@ export default function ScoreMeter({ compact = false }) {
           </text>
         </svg>
         <p className="-mt-2 text-center font-display text-5xl font-semibold tracking-[-0.04em] tabular-nums">{score}</p>
-        <label htmlFor={id} className="sr-only">
-          {t("Your credit score")}
-        </label>
-        <input
-          id={id}
-          type="range"
-          min={MIN}
-          max={MAX}
-          step={5}
-          value={score}
-          onChange={(e) => setScore(Number(e.target.value))}
-          className="range mt-6"
-          style={{ "--fill": `${((score - MIN) / (MAX - MIN)) * 100}%` }}
-        />
-        <p className="mt-2 text-center text-xs text-muted-foreground">{t("Drag to your score, or a guess.")}</p>
+        {!fixed && (
+          <>
+            <label htmlFor={id} className="sr-only">
+              {t("Your credit score")}
+            </label>
+            <input
+              id={id}
+              type="range"
+              min={MIN}
+              max={MAX}
+              step={5}
+              value={score}
+              onChange={(e) => setScore(Number(e.target.value))}
+              className="range mt-6"
+              style={{ "--fill": `${((score - MIN) / (MAX - MIN)) * 100}%` }}
+            />
+            <p className="mt-2 text-center text-xs text-muted-foreground">{t("Drag to your score, or a guess.")}</p>
+          </>
+        )}
       </div>
 
       <div aria-live="polite" className={compact ? "border-t border-border pt-5" : undefined}>

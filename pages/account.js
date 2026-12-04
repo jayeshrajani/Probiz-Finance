@@ -269,7 +269,7 @@ export default function AccountPage() {
 
   return (
     <SiteLayout title="My Account" path="/account" noindex>
-      <section className="container-page pt-10 pb-24 md:pt-14">
+      <section className="container-page pt-10 pb-24 md:pt-14" data-clarity-mask="true">
         <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "My account" }]} />
         {loading ? (
           <div className="flex min-h-[40vh] items-center justify-center text-muted-foreground" role="status">

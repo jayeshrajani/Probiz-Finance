@@ -18,7 +18,7 @@ const challengeId = (purpose, phone, scope = '') => createHash('sha256').update(
 const hashCode = (id, code) => createHmac('sha256', hmacKey()).update(`${id}:${code}`).digest('hex');
 
 // Creates (or replaces) the pending code and sends it. Returns { channel, expiresIn, devCode? }.
-async function issue({ purpose, phone, scope = '', prefer, leadId = null, userId = null }) {
+async function issue({ purpose, phone, scope = '', leadId = null, userId = null }) {
   const id = challengeId(purpose, phone, scope);
   const code = String(randomInt(0, 1000000)).padStart(6, '0');
   const doc = (await OtpChallenge.findById(id)) || new OtpChallenge({ _id: id });
@@ -34,7 +34,7 @@ async function issue({ purpose, phone, scope = '', prefer, leadId = null, userId
   await doc.save();
   let channel;
   try {
-    channel = await deliver(phone, code, TTL_MINUTES, prefer);
+    channel = await deliver(phone, code, TTL_MINUTES);
   } catch (err) {
     await doc.deleteOne().catch(() => {});
     throw err;

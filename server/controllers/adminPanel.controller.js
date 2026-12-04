@@ -23,7 +23,7 @@ const STATUSES = ['new', 'contacted', 'in_progress', 'won', 'lost'];
 const OPEN = new Set(['new', 'contacted', 'in_progress']);
 const CHANNELS = ['web_form', 'assistant', 'otp_signin', 'staff', 'legacy_api', 'legacy_import'];
 const DAY = 24 * 60 * 60 * 1000;
-const HIDDEN_FIELDS = new Set(['_id', '__v', 'password', 'deleteFlag']);
+const HIDDEN_FIELDS = new Set(['_id', '__v', 'password', 'deleteFlag', 'panHash', 'pendingInput', 'consent', 'userId', 'leadId', 'reportFetchStartedAt']);
 
 const isAdmin = (req) => req.staff.role === 'admin';
 const byNewest = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
@@ -79,15 +79,17 @@ async function loadLeads(filter = {}) {
 
 const staffActor = (req) => ({ kind: 'staff', id: req.staff.id, name: req.staff.name || req.staff.email });
 
-// Mobile sign-in (NUL) leads older than 7 days go; the daily cron does the same, this covers hosts without it.
+// Mobile sign-in (NUL) leads older than 7 days and credit results older than 90 days go; the daily cron does the
+// same, this covers hosts without it.
 let lastPurge = 0;
 async function maybePurge() {
   if (Date.now() - lastPurge < 60 * 60 * 1000) return;
   lastPurge = Date.now();
   try {
     await purgeSigninLeads();
+    await require('../credit').purgeExpired();
   } catch (err) {
-    console.error('[leads] sign-in cleanup failed', err.message);
+    console.error('[leads] cleanup failed', err.message);
   }
 }
 
@@ -111,6 +113,10 @@ function activity(events) {
         return `Applied for ${d.label || 'a product'}: ${d.from || 'mobile sign-in'} became ${d.to}`;
       case 'lead.phone_verified':
         return `Mobile number verified (${VERIFIED_VIA[d.via] || 'by code'})`;
+      case 'credit.checked':
+        return `Checked credit score: ${d.score} (${d.band}), ${d.bureau}`;
+      case 'credit.report_paid':
+        return `Bought the full credit report${d.amount ? ` (Rs ${d.amount})` : ''}`;
       case 'lead.assigned':
         return d.claimed ? `${d.name} picked up this lead` : `Assigned to ${d.name}`;
       case 'lead.unassigned':

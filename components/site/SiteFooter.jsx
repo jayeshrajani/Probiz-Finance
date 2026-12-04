@@ -5,7 +5,7 @@ import AddressLink from "@/components/site/AddressLink";
 import NewsletterForm from "@/components/site/NewsletterForm";
 import SocialLinks from "@/components/site/SocialLinks";
 import { Button } from "@/components/ui/button";
-import { gaConfigured, setConsent } from "@/lib/analytics";
+import { analyticsConfigured, setConsent } from "@/lib/analytics";
 import { openCallback } from "@/lib/callback";
 import { useT } from "@/lib/i18n";
 import { site } from "@/lib/site";
@@ -98,7 +98,7 @@ export default function SiteFooter() {
             <Link href="/terms-conditions" className="py-3 hover:text-background">
               {t("Terms")}
             </Link>
-            {gaConfigured && (
+            {analyticsConfigured && (
               <button type="button" onClick={() => setConsent(null)} className="py-3 hover:text-background">
                 {t("Cookie preferences")}
               </button>

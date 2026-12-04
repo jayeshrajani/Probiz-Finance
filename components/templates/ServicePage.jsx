@@ -2,8 +2,8 @@ import { Check, Phone } from "@phosphor-icons/react";
 import Breadcrumbs from "@/components/blocks/Breadcrumbs";
 import ProductTile from "@/components/blocks/ProductTile";
 import ServiceCard from "@/components/blocks/ServiceCard";
+import CreditCheck from "@/components/credit/CreditCheck";
 import ApplicationForm from "@/components/forms/ApplicationForm";
-import ScoreMeter from "@/components/fun/ScoreMeter";
 import SiteLayout from "@/components/site/SiteLayout";
 import { serviceBySlug, services } from "@/lib/catalog";
 import { useT } from "@/lib/i18n";
@@ -40,7 +40,7 @@ export default function ServicePage({ slug }) {
           <div className="lg:col-span-5 lg:col-start-1 lg:row-start-2">
             {slug === "credit-score-check-service" && (
               <div className="mb-9 lg:mt-8 lg:mb-0">
-                <ScoreMeter compact />
+                <CreditCheck />
               </div>
             )}
             <ol className="grid gap-4 lg:mt-9">

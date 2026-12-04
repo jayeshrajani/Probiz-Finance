@@ -1,5 +1,4 @@
 module.exports = (app)=>{
-    const express = require('../http');
     const user = require('../controllers/user.controller');
     const middleware = require("../middlewares/uploads");
     const { requireCustomer } = require('../middlewares/customerAuth');
@@ -750,7 +749,6 @@ app.get('/api/getAllDigitalMarketingService', user.getAllDigitalMarketingService
 
 // Credit Score
 app.post('/api/addCreditScoreService', user.addCreditScoreService);
-app.post('/api/checkCreditScore', user.checkCreditScore);
 app.put('/api/updateCreditScoreService/:id', user.updateCreditScoreService);
 app.get('/api/getAllCreditScoreService', user.getAllCreditScoreService);
 
@@ -800,15 +798,7 @@ app.put('/api/updateGumastaLicense/:id', user.updateGumastaLicense);
 // Delete Gumasta License
 app.delete('/api/deleteGumastaLicense/:id', user.deleteGumastaLicense);
 
-// ========================= Cashfree Payment Gateway ================================
-// Create Cashfree order
-app.post('/api/cashfree/createOrder', user.createCashfreeOrder);
-// Get order by orderId
-app.get('/api/cashfree/getOrder/:orderId', user.getCashfreeOrder);
-// Get all payments for an order
-app.get('/api/cashfree/getPayments/:orderId', user.getCashfreeOrderPayments);
-// Webhook callback endpoint from Cashfree dashboard
-app.post('/api/cashfree/webhook', express.raw({ type: 'application/json' }), user.cashfreeWebhook);
+// Cashfree payments and the instant credit score live in credit.routes.js.
 
 
 }

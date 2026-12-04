@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChatCircleText, SpinnerGap, WhatsappLogo } from "@phosphor-icons/react";
+import { ChatCircleText, SpinnerGap } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorMessage, getJSON, postJSON } from "@/lib/api";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 const RESEND_SECONDS = 30;
 
 let statusRequest = null;
-// True once the server has a code sender (WhatsApp or SMS); verification prompts stay hidden otherwise.
+// True once the server has an SMS sender; verification prompts stay hidden otherwise.
 export function useOtpAvailable() {
   const [available, setAvailable] = useState(false);
   useEffect(() => {
@@ -51,12 +51,12 @@ export default function OtpForm({ purpose, leadId, submitLabel = "Verify", onDon
 
   const target = () => (typed ? { mobile } : purpose === "lead" ? { leadId } : {});
 
-  async function send(channel) {
+  async function send() {
     setError(null);
     if (typed && !/^[6-9]\d{9}$/.test(mobile)) return setError("Enter a 10-digit mobile number.");
     if (typed && !consent) return setError("Please tick this so we can contact you.");
     setBusy(true);
-    const res = await postJSON("otp/send", { purpose, ...target(), consent: typed ? consent : undefined, channel });
+    const res = await postJSON("otp/send", { purpose, ...target(), consent: typed ? consent : undefined });
     setBusy(false);
     if (!res.ok) return setError(errorMessage(res.data));
     setSent(res.data);
@@ -103,7 +103,7 @@ export default function OtpForm({ purpose, leadId, submitLabel = "Verify", onDon
                 onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
               />
             </div>
-            <p className="text-xs text-muted-foreground">{t("We'll send a 6-digit code on WhatsApp.")}</p>
+            <p className="text-xs text-muted-foreground">{t("We'll send a 6-digit code by SMS.")}</p>
           </div>
         )}
         {typed && (
@@ -124,7 +124,7 @@ export default function OtpForm({ purpose, leadId, submitLabel = "Verify", onDon
           </p>
         )}
         <Button type="submit" size="lg" disabled={busy} className={typed ? "w-full" : "w-fit"}>
-          {busy ? <SpinnerGap className="animate-spin" /> : <WhatsappLogo weight="fill" />} {t(typed ? "Send code" : "Send code on WhatsApp")}
+          {busy ? <SpinnerGap className="animate-spin" /> : <ChatCircleText weight="fill" />} {t(typed ? "Send code" : "Send code by SMS")}
         </Button>
       </form>
     );
@@ -158,11 +158,7 @@ export default function OtpForm({ purpose, leadId, submitLabel = "Verify", onDon
           className="text-center text-lg tracking-[0.5em] tabular-nums"
         />
         <p className="text-xs text-muted-foreground">
-          {sent?.channel === "sms"
-            ? t("Sent by SMS to {to}.", { to: sent.to })
-            : sent?.channel === "whatsapp"
-              ? t("Sent on WhatsApp to {to}.", { to: sent.to })
-              : t("Sent to {to}.", { to: sent?.to })}
+          {sent?.channel === "sms" ? t("Sent by SMS to {to}.", { to: sent.to }) : t("Sent to {to}.", { to: sent?.to })}
           {sent?.devCode && <> {t("Test mode: your code is {code}.", { code: sent.devCode })}</>}
         </p>
       </div>
@@ -178,16 +174,9 @@ export default function OtpForm({ purpose, leadId, submitLabel = "Verify", onDon
         {wait > 0 ? (
           <span className="text-muted-foreground">{t("Resend in {seconds}s", { seconds: wait })}</span>
         ) : (
-          <>
-            <button type="button" disabled={busy} onClick={() => send(sent?.channel === "sms" ? "sms" : undefined)} className="font-medium underline-offset-4 hover:underline">
-              {t("Resend code")}
-            </button>
-            {sent?.smsAvailable && sent?.channel !== "sms" && (
-              <button type="button" disabled={busy} onClick={() => send("sms")} className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline">
-                <ChatCircleText className="size-4" /> {t("Didn't get it? Send by SMS")}
-              </button>
-            )}
-          </>
+          <button type="button" disabled={busy} onClick={() => send()} className="font-medium underline-offset-4 hover:underline">
+            {t("Resend code")}
+          </button>
         )}
         {typed && (
           <button

@@ -40,7 +40,7 @@ export default function SignInPage() {
     if (as === "staff" || as === "employee" || as === "admin") setMode("staff");
   }, [router.query.as]);
 
-  // Mobile codes are offered only where a sender (WhatsApp or SMS) is configured.
+  // Mobile codes are offered only where the SMS sender is configured.
   useEffect(() => {
     getJSON("otp/status").then((res) => {
       if (res.ok && res.data?.available) {

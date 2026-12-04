@@ -92,11 +92,10 @@ exports.send = async (req, res) => {
       purpose: t.purpose,
       phone: t.phone,
       scope: t.scope,
-      prefer: req.body?.channel === 'sms' ? 'sms' : 'whatsapp',
       leadId: t.lead ? String(t.lead._id) : null,
       userId: t.user ? String(t.user._id) : null,
     });
-    res.json({ sent: true, to: masked(t.phone), smsAvailable: channels().sms, ...sent });
+    res.json({ sent: true, to: masked(t.phone), ...sent });
   } catch (err) {
     if (err.code === 'OTP_NOT_CONFIGURED') return fail(res, 503, "Mobile codes aren't available right now. Please use email or call us.");
     if (err.code === 'OTP_SEND_FAILED') return fail(res, 502, "We couldn't send the code. Please try again in a moment.");
@@ -134,7 +133,8 @@ exports.verify = async (req, res) => {
   return res.json({ verified: true, message: 'Mobile number verified.' });
 };
 
-// Daily cleanup (Vercel Cron sends "Authorization: Bearer $CRON_SECRET"): NUL leads older than 7 days, expired codes.
+// Daily cleanup (Vercel Cron sends "Authorization: Bearer $CRON_SECRET"): NUL leads older than 7 days, expired codes,
+// and credit scores/reports older than 90 days.
 exports.cron = async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret) return fail(res, 503, 'CRON_SECRET is not set.');
@@ -143,11 +143,12 @@ exports.cron = async (req, res) => {
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return fail(res, 401, 'Unauthorized');
   const removedSigninLeads = await purgeSigninLeads();
   const removedCodes = await purgeExpired();
+  const clearedCreditChecks = await require('../credit').purgeExpired();
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ removedSigninLeads, removedCodes });
+  res.json({ removedSigninLeads, removedCodes, clearedCreditChecks });
 };
 
 exports.status = (req, res) => {
   const c = channels();
-  res.json({ available: c.whatsapp || c.sms || c.dev, whatsapp: c.whatsapp, sms: c.sms });
+  res.json({ available: c.sms || c.dev, sms: c.sms });
 };

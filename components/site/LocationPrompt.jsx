@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { MapPin, SpinnerGap } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { CONSENT_EVENT, gaConfigured, getConsent } from "@/lib/analytics";
+import { analyticsConfigured, CONSENT_EVENT, getConsent } from "@/lib/analytics";
 import { useT } from "@/lib/i18n";
 import { declineLocation, declinedLocation, detectLocation, savedLocation } from "@/lib/location";
 
@@ -47,7 +47,7 @@ export default function LocationPrompt() {
         return;
       }
       if (savedLocation()) return;
-      if (gaConfigured && getConsent() === null) window.addEventListener(CONSENT_EVENT, onConsent);
+      if (analyticsConfigured && getConsent() === null) window.addEventListener(CONSENT_EVENT, onConsent);
       else show();
     })();
 
