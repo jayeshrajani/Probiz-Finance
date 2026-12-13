@@ -34,6 +34,14 @@ const isSales = (req) => !isAdmin(req) && req.staff.persona === 'sales';
 const myLevel = (req) => (isAdmin(req) ? null : levelOf(req.staff.persona));
 const addedById = (lead) => lead.source?.addedBy?.id || null;
 const handled = (lead, id) => lead.assignedTo === id || (lead.handledBy || []).includes(id);
+// Short source tag on the leads list: Meta import, the website, a sales executive, or other staff.
+const originOf = (lead) => {
+  const channel = lead.source?.channel;
+  if (channel === 'meta_ads') return 'meta';
+  if (channel === 'staff') return lead.source?.addedBy?.persona === 'sales' ? 'sales' : 'staff';
+  if (channel === 'web_form' && /^\/(hi\/)?get-started\/?$/.test(lead.source?.page || '')) return 'meta_lp';
+  return 'website';
+};
 
 // Operations work their own leads and the unassigned pool at their level; admins can change anything.
 const canEdit = (req, lead) =>
@@ -65,6 +73,7 @@ const row = (lead, req) => ({
   assignedName: lead.assignedName || null,
   stage: stageOf(lead),
   channel: lead.source?.channel || null,
+  origin: originOf(lead),
   addedBy: lead.source?.addedBy?.name || null,
   addedById: addedById(lead),
   repeatCount: lead.repeatCount || 0,

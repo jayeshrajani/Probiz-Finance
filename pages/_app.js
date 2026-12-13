@@ -24,6 +24,7 @@ const devanagari = Noto_Sans_Devanagari({ subsets: ["devanagari"], weight: ["400
 export default function App({ Component, pageProps }) {
   const router = useRouter();
   const isAdmin = router.pathname.startsWith("/admin-panel");
+  const isLanding = router.pathname === "/get-started";
   const { messages, ...props } = pageProps;
 
   useEffect(() => {
@@ -59,10 +60,10 @@ export default function App({ Component, pageProps }) {
             <SiteSettingsProvider>
               <Component {...props} />
               <WhatsAppButton />
-              <Assistant />
+              {!isLanding && <Assistant />}
               <CallbackDialog />
               <Analytics />
-              <LocationPrompt />
+              {!isLanding && <LocationPrompt />}
             </SiteSettingsProvider>
           </I18nProvider>
         )}

@@ -23,6 +23,18 @@ function Verified({ show }) {
   if (!show) return null;
   return <SealCheck weight="fill" aria-label="Number verified by OTP" className="inline size-3.5 shrink-0 align-[-2px] text-emerald-600 dark:text-emerald-400" />;
 }
+const ORIGIN = {
+  meta: ["Meta", "bg-blue-500/12 text-blue-700 dark:text-blue-300"],
+  meta_lp: ["Meta LP", "bg-sky-500/12 text-sky-700 dark:text-sky-300"],
+  website: ["Website", "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"],
+  sales: ["Sales", "bg-violet-500/12 text-violet-700 dark:text-violet-300"],
+  staff: ["Staff", "bg-zinc-500/12 text-zinc-700 dark:text-zinc-300"],
+};
+function OriginTag({ origin }) {
+  const [label, tone] = ORIGIN[origin] || [];
+  if (!label) return null;
+  return <span className={cn("ml-1.5 inline-block shrink-0 rounded px-1.5 align-[1px] text-[0.625rem] leading-4 font-medium", tone)}>{label}</span>;
+}
 const amountText = (v) => (v === null || v === undefined || v === "" ? "" : Number.isFinite(Number(v)) ? formatINRShort(Number(v)) : String(v));
 const fmtDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
@@ -323,6 +335,7 @@ function Leads() {
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
+                        <OriginTag origin={r.origin} />
                 <TableBody className={cn("transition-opacity", loading && "opacity-60")}>
                   {rows.map((r) => (
                     <TableRow key={`${r.type}-${r.id}`} onClick={() => open(r)} className="cursor-pointer">
@@ -364,6 +377,7 @@ function Leads() {
               </Table>
             </div>
 
+                        <OriginTag origin={r.origin} />
             <ul className="divide-y divide-border md:hidden">
               {rows.map((r) => (
                 <li key={`${r.type}-${r.id}`} className="flex items-center gap-3 px-4 py-3.5">
