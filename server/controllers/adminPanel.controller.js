@@ -130,7 +130,7 @@ function activity(events) {
       case 'lead.unarchived':
         return 'Restored from the archive';
       case 'notification.sent':
-        return 'WhatsApp alert sent to the team';
+        return d.channel === 'email' ? 'Email alert sent to the team' : 'WhatsApp alert sent to the team';
       case 'notification.failed':
         return `Alert failed: ${d.error || d.results?.find((r) => !r.ok)?.error || 'unknown error'}`;
       default:

@@ -13,6 +13,7 @@ const { byType, byFormKey, summarize } = require('../admin/leads');
 const { allow } = require('./rateLimit');
 const { emit, on } = require('./events');
 const { notifyNewLead } = require('./notify/whatsapp');
+const { notifyNewLeadEmail } = require('./notify/email');
 const { normalizePhone } = require('./backfill');
 const { personaOf, levelOf, stageOf } = require('../admin/personas');
 const MobileSignin = require('../models/mobileSignin.model');
@@ -511,6 +512,14 @@ on('lead.created', async function whatsappAlert(lead) {
 // A mobile sign-in that turns into an application is news for the team as well.
 on('lead.converted', async function whatsappAlert(lead) {
   if (alerted(lead)) await notifyNewLead(lead, alertLabel(lead));
+});
+
+on('lead.created', async function emailAlert(lead) {
+  if (alerted(lead)) await notifyNewLeadEmail(lead, alertLabel(lead), 'created');
+});
+
+on('lead.converted', async function emailAlert(lead) {
+  if (alerted(lead)) await notifyNewLeadEmail(lead, alertLabel(lead), 'converted');
 });
 
 module.exports = { installLeadIntake, upsertLead, normalizePhone, HONEYPOT, clientIp, takeMeta };
