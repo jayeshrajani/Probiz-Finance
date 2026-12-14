@@ -335,7 +335,6 @@ function Leads() {
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
-                        <OriginTag origin={r.origin} />
                 <TableBody className={cn("transition-opacity", loading && "opacity-60")}>
                   {rows.map((r) => (
                     <TableRow key={`${r.type}-${r.id}`} onClick={() => open(r)} className="cursor-pointer">
@@ -343,6 +342,7 @@ function Leads() {
                         <Link href={`/admin-panel/leads/${r.type}/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">
                           {r.name}
                         </Link>
+                        <OriginTag origin={r.origin} />
                         <span className="block text-xs text-muted-foreground">
                           {[
                             r.ref,
@@ -377,7 +377,6 @@ function Leads() {
               </Table>
             </div>
 
-                        <OriginTag origin={r.origin} />
             <ul className="divide-y divide-border md:hidden">
               {rows.map((r) => (
                 <li key={`${r.type}-${r.id}`} className="flex items-center gap-3 px-4 py-3.5">
@@ -385,6 +384,7 @@ function Leads() {
                     <span className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1">
                         <span className="truncate font-medium">{r.name}</span> <Verified show={r.phoneVerified} />
+                        <OriginTag origin={r.origin} />
                       </span>
                       <StatusBadge status={r.status} className="shrink-0 text-xs" />
                     </span>
