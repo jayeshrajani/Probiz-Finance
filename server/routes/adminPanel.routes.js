@@ -1,4 +1,5 @@
 const panel = require('../controllers/adminPanel.controller');
+const metaImport = require('../leads/metaImport');
 const { requireAdmin, requireStaff } = require('../middlewares/staffAuth');
 const { multipart } = require('../http');
 
@@ -20,6 +21,9 @@ module.exports = (app) => {
     app.post('/api/admin/uploads', requireStaff, document, panel.upload);
 
     app.delete('/api/admin/leads/:type/:id', requireAdmin, panel.remove);
+    // Meta lead ads exported as CSV, mapped in the browser and sent in small batches.
+    app.get('/api/admin/leads-import/meta', requireAdmin, metaImport.importOptions);
+    app.post('/api/admin/leads-import/meta', requireAdmin, metaImport.importMetaLeads);
     app.get('/api/admin/admins', requireAdmin, panel.admins);
     app.delete('/api/admin/admins/:id', requireAdmin, panel.removeAdmin);
     app.get('/api/admin/employees', requireAdmin, panel.employees);

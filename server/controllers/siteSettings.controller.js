@@ -193,6 +193,7 @@ exports.update = async (req, res) => {
 
 exports.seedSiteSettings = seedSiteSettings;
 exports.validate = validate;
+exports.normaliseEmail = normaliseEmail;
 exports.publicView = publicView;
 exports.SITE_SETTINGS_ID = ID;
 exports.clearCache = () => {

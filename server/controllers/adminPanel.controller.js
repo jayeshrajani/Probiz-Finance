@@ -21,7 +21,7 @@ const { salesProgress, parseTarget } = require('../admin/targets');
 
 const STATUSES = ['new', 'contacted', 'in_progress', 'won', 'lost'];
 const OPEN = new Set(['new', 'contacted', 'in_progress']);
-const CHANNELS = ['web_form', 'assistant', 'otp_signin', 'staff', 'legacy_api', 'legacy_import'];
+const CHANNELS = ['web_form', 'assistant', 'otp_signin', 'staff', 'meta_ads', 'legacy_api', 'legacy_import'];
 const DAY = 24 * 60 * 60 * 1000;
 const HIDDEN_FIELDS = new Set(['_id', '__v', 'password', 'deleteFlag', 'panHash', 'pendingInput', 'consent', 'userId', 'leadId', 'reportFetchStartedAt']);
 
@@ -34,6 +34,14 @@ const isSales = (req) => !isAdmin(req) && req.staff.persona === 'sales';
 const myLevel = (req) => (isAdmin(req) ? null : levelOf(req.staff.persona));
 const addedById = (lead) => lead.source?.addedBy?.id || null;
 const handled = (lead, id) => lead.assignedTo === id || (lead.handledBy || []).includes(id);
+// Short source tag on the leads list: Meta import, the website, a sales executive, or other staff.
+const originOf = (lead) => {
+  const channel = lead.source?.channel;
+  if (channel === 'meta_ads') return 'meta';
+  if (channel === 'staff') return lead.source?.addedBy?.persona === 'sales' ? 'sales' : 'staff';
+  if (channel === 'web_form' && /^\/(hi\/)?get-started\/?$/.test(lead.source?.page || '')) return 'meta_lp';
+  return 'website';
+};
 
 // Operations work their own leads and the unassigned pool at their level; admins can change anything.
 const canEdit = (req, lead) =>
@@ -65,6 +73,7 @@ const row = (lead, req) => ({
   assignedName: lead.assignedName || null,
   stage: stageOf(lead),
   channel: lead.source?.channel || null,
+  origin: originOf(lead),
   addedBy: lead.source?.addedBy?.name || null,
   addedById: addedById(lead),
   repeatCount: lead.repeatCount || 0,
@@ -93,7 +102,7 @@ async function maybePurge() {
   }
 }
 
-const CHANNEL_LABEL = { web_form: 'website form', assistant: 'website assistant', otp_signin: 'mobile sign-in', staff: 'staff entry', legacy_api: 'older form', legacy_import: 'older form' };
+const CHANNEL_LABEL = { web_form: 'website form', assistant: 'website assistant', otp_signin: 'mobile sign-in', staff: 'staff entry', meta_ads: 'Meta ads import', legacy_api: 'older form', legacy_import: 'older form' };
 const VERIFIED_VIA = { signin: 'signed in with a mobile code', account: 'from their account', application: 'after applying' };
 
 // The activity feed shown on the lead page, newest first.
@@ -136,7 +145,7 @@ function activity(events) {
       case 'lead.unarchived':
         return 'Restored from the archive';
       case 'notification.sent':
-        return 'WhatsApp alert sent to the team';
+        return d.channel === 'email' ? 'Email alert sent to the team' : 'WhatsApp alert sent to the team';
       case 'notification.failed':
         return `Alert failed: ${d.error || d.results?.find((r) => !r.ok)?.error || 'unknown error'}`;
       default:

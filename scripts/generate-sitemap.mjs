@@ -7,7 +7,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const base = (process.env.SITE_URL || "https://www.probizfinance.com").replace(/\/+$/, "");
 
 // Private, sign-in or duplicate pages (/home renders the homepage).
-const EXCLUDE = new Set(["_app", "_document", "404", "500", "home", "sign-in", "sign-up", "forgot-password", "account", "add-product", "property-detail"]);
+const EXCLUDE = new Set(["_app", "_document", "404", "500", "home", "sign-in", "sign-up", "forgot-password", "account", "add-product", "property-detail", "get-started"]);
 
 // Top-level pages plus the /Careers section.
 const pagesIn = (dir) =>

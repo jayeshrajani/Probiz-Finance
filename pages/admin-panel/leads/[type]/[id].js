@@ -197,18 +197,28 @@ const CHANNEL_LABEL = {
   assistant: "Website assistant",
   otp_signin: "Mobile sign-in (OTP)",
   staff: "Added by staff",
+  meta_ads: "Meta ads (imported)",
   legacy_api: "Older form",
   legacy_import: "Imported",
 };
 
 function Origin({ lead, customer }) {
   const src = lead.source || {};
+  const meta = src.meta || {};
   const utm = Object.entries(src.utm || {}).map(([k, v]) => `${k}: ${v}`);
   const rows = [
     ["Reference", lead.ref],
     ["Earlier", lead.convertedFrom ? `${lead.convertedFrom} (mobile sign-in before applying)` : null],
     ["Channel", CHANNEL_LABEL[src.channel] || "Unknown"],
     ["Added by", src.addedBy?.name ? `${src.addedBy.name}${src.addedBy.role ? ` (${src.addedBy.role})` : ""}` : null],
+    ["Imported by", src.importedBy?.name],
+    ["Platform", meta.platform],
+    ["Meta campaign", [meta.campaign, meta.adset, meta.ad].filter(Boolean).join(" / ") || null],
+    ["Meta form", meta.form],
+    ["Filled in", meta.submittedAt ? formatDateTime(meta.submittedAt) : null],
+    ["Pincode", meta.pincode],
+    ...Object.entries(meta.answers || {}),
+    ["Meta lead ID", meta.leadId],
     ["Topic", src.topic],
     ["Submitted on", src.page],
     ["First page", src.landingPage],

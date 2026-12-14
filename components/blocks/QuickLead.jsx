@@ -15,7 +15,7 @@ const field =
   "h-12 w-full rounded-xl border border-input bg-background px-3.5 text-[0.9375rem] outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-brand focus:ring-[3px] focus:ring-brand/25 aria-[invalid=true]:border-destructive";
 
 // Name and mobile, one tap of consent. `interest` (English) tells the advisor what the call is about.
-export default function QuickLead({ interest, topics, moreHref, autoFocus, onDone, className }) {
+export default function QuickLead({ interest, topics, moreHref, autoFocus, onDone, submitLabel = "Call me back", noticeConsent = false, className }) {
   const t = useT();
   const locale = useLocale();
   const id = useId().replace(/:/g, "");
@@ -44,7 +44,7 @@ export default function QuickLead({ interest, topics, moreHref, autoFocus, onDon
     const next = {};
     if (name.trim().length < 2) next.name = "Please add your name.";
     if (!phone) next.mobile = "Enter a 10-digit mobile number";
-    if (!consent) next.consent = "Please tick this so we can contact you.";
+    if (!consent && !noticeConsent) next.consent = "Please tick this so we can contact you.";
     setErrors(next);
     const first = Object.keys(next)[0];
     if (first) {
@@ -140,25 +140,27 @@ export default function QuickLead({ interest, topics, moreHref, autoFocus, onDon
         </div>
         {errors.mobile && <p className="text-xs font-medium text-destructive">{t(errors.mobile)}</p>}
       </div>
-      <label htmlFor={`${id}-consent`} className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
-        <input
-          id={`${id}-consent`}
-          type="checkbox"
-          checked={consent}
-          onChange={(e) => {
-            setConsent(e.target.checked);
-            setErrors((x) => ({ ...x, consent: null }));
-          }}
-          aria-invalid={errors.consent ? true : undefined}
-          className="mt-0.5 size-4 shrink-0 accent-[var(--brand)]"
-        />
-        <span>
-          {t("Probiz can call, WhatsApp or email me about this.")}{" "}
-          <Link href="/privacy-policy" className="underline underline-offset-2 hover:text-foreground">
-            {t("Privacy policy")}
-          </Link>
-        </span>
-      </label>
+      {!noticeConsent && (
+        <label htmlFor={`${id}-consent`} className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
+          <input
+            id={`${id}-consent`}
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => {
+              setConsent(e.target.checked);
+              setErrors((x) => ({ ...x, consent: null }));
+            }}
+            aria-invalid={errors.consent ? true : undefined}
+            className="mt-0.5 size-4 shrink-0 accent-[var(--brand)]"
+          />
+          <span>
+            {t("Probiz can call, WhatsApp or email me about this.")}{" "}
+            <Link href="/privacy-policy" className="underline underline-offset-2 hover:text-foreground">
+              {t("Privacy policy")}
+            </Link>
+          </span>
+        </label>
+      )}
       {errors.consent && <p className="-mt-1 pl-6.5 text-xs font-medium text-destructive">{t(errors.consent)}</p>}
 
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
@@ -173,9 +175,17 @@ export default function QuickLead({ interest, topics, moreHref, autoFocus, onDon
       )}
       <Button type="submit" size="lg" disabled={status === "busy"} className="mt-1 h-12 w-full">
         {status === "busy" ? <SpinnerGap className="animate-spin" /> : null}
-        {status === "busy" ? t("Sending") : t("Call me back")}
+        {status === "busy" ? t("Sending") : t(submitLabel)}
         {status !== "busy" && <ArrowRight weight="bold" />}
       </Button>
+      {noticeConsent && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t("By submitting, you agree Probiz can call, WhatsApp or email you about this.")}{" "}
+          <Link href="/privacy-policy" className="underline underline-offset-2 hover:text-foreground">
+            {t("Privacy policy")}
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

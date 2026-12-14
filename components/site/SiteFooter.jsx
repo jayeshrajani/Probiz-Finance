@@ -22,6 +22,7 @@ const links = [
   { name: "About", href: "/about" },
   { name: "Careers", href: "/Careers" },
   { name: "Contact", href: "/contact" },
+  { name: "Get started", href: "/get-started" },
 ];
 
 export default function SiteFooter() {

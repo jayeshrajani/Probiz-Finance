@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { FloppyDisk, SpinnerGap } from "@phosphor-icons/react";
+import { FloppyDisk, Plus, SpinnerGap, Trash } from "@phosphor-icons/react";
 import AdminShell from "@/components/admin/AdminShell";
 import { AdminOnly, ErrorNote, LoadingRows, Panel } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -154,16 +154,111 @@ function SettingsForm() {
   );
 }
 
+const MAX_ALERT_EMAILS = 10;
+
+function AlertRecipientsForm() {
+  const { data, error, reload } = useAdminData("admin/alert-settings");
+  const saved = data?.data;
+  const [emails, setEmails] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (saved) setEmails(saved.emails.length ? saved.emails : [""]);
+  }, [saved]);
+
+  if (error && !saved) return <ErrorNote error={error} onRetry={reload} />;
+  if (!emails) {
+    return (
+      <Panel bodyClassName="p-0">
+        <LoadingRows rows={2} />
+      </Panel>
+    );
+  }
+
+  const setAt = (i) => (e) => setEmails(emails.map((v, j) => (j === i ? e.target.value : v)));
+  const removeAt = (i) => setEmails(emails.length > 1 ? emails.filter((_, j) => j !== i) : [""]);
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setErrors({});
+    try {
+      await adminFetch("admin/alert-settings", { method: "PUT", body: { emails } });
+      toast.success("Alert recipients saved.");
+      await reload();
+    } catch (err) {
+      setErrors(err.data?.fields || {});
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate>
+      <Panel
+        title="Lead alert emails"
+        description={`Everyone listed gets an email for each new lead. Private: never shown on the website. Up to ${MAX_ALERT_EMAILS}.`}
+      >
+        <div className="grid gap-3">
+          {!saved.emailConfigured && (
+            <p className="rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              Email sending is off on this server: RESEND_API_KEY and EMAIL_FROM are not set. Recipients are saved but get nothing until they are.
+            </p>
+          )}
+          {emails.map((value, i) => (
+            <div key={i} className="flex items-start gap-2">
+              <div className="flex-1">
+                <Field
+                  id={`alert-email-${i}`}
+                  label={`Recipient ${i + 1}`}
+                  type="email"
+                  placeholder="name@probizfinance.com"
+                  value={value}
+                  onChange={setAt(i)}
+                  error={errors[`emails.${i}`]}
+                  autoComplete="off"
+                  inputMode="email"
+                />
+              </div>
+              <Button type="button" variant="ghost" size="icon-sm" className="mt-7" aria-label={`Remove recipient ${i + 1}`} onClick={() => removeAt(i)}>
+                <Trash />
+              </Button>
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button type="button" variant="outline" size="sm" disabled={emails.length >= MAX_ALERT_EMAILS} onClick={() => setEmails([...emails, ""])}>
+              <Plus /> Add recipient
+            </Button>
+            <Button type="submit" size="sm" disabled={busy} aria-busy={busy}>
+              {busy ? <SpinnerGap className="animate-spin" /> : <FloppyDisk />} {busy ? "Saving…" : "Save recipients"}
+            </Button>
+            {saved.saved && saved.updatedAt && (
+              <p className="text-xs text-muted-foreground">
+                Last updated <time dateTime={saved.updatedAt} title={formatDateTime(saved.updatedAt)}>{timeAgo(saved.updatedAt)}</time>
+                {saved.updatedByName ? ` by ${saved.updatedByName}` : ""}.
+              </p>
+            )}
+          </div>
+        </div>
+      </Panel>
+    </form>
+  );
+}
+
 export default function SettingsPage() {
   return (
     <AdminShell title="Site Settings">
       <div className="mb-6">
         <h1 className="font-display text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">Site Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Contact details and social links shown on the public website. Changes appear without a redeploy.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Contact details and social links shown on the public website, and who gets new-lead emails. Changes appear without a redeploy.</p>
       </div>
       <AdminOnly body="Website settings can only be changed by admins.">
-        <div className="max-w-3xl">
+        <div className="grid max-w-3xl gap-6">
           <SettingsForm />
+          <AlertRecipientsForm />
         </div>
       </AdminOnly>
     </AdminShell>

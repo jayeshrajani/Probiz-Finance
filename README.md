@@ -172,6 +172,7 @@ On Vercel, certificates are issued and renewed automatically with the full chain
 | `SITE_URL` | no | Public site URL used in alert links, default `https://probizfinance.com` |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_ALERT_TO` | no | New-lead WhatsApp alerts; see below |
 | `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_API_VERSION` | no | Template language (default `en`) and Graph API version (default `v21.0`) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | no | New-lead email alerts through Resend; see below |
 | `NEXT_PUBLIC_CASHFREE_MODE(_PRODUCTION)` | no | Cashfree checkout mode |
 
 ### WhatsApp new-lead alerts
@@ -182,3 +183,12 @@ Off until all four required variables are set. Each new lead (not repeats) sends
 2. Create a System User with the `whatsapp_business_messaging` permission and generate a permanent token → `WHATSAPP_TOKEN`.
 3. Create a *Utility* message template, e.g. `new_lead`, with four body variables: `New {{1}} lead: {{2}}, {{3}}. Open: {{4}}` (product, name, phone, panel link). Once approved, set `WHATSAPP_TEMPLATE=new_lead`.
 4. Set `WHATSAPP_ALERT_TO` to the team's numbers with country code, comma-separated (e.g. `919826000000,919827000000`).
+
+### Email new-lead alerts
+
+Off until `RESEND_API_KEY` and `EMAIL_FROM` are set and an admin adds at least one recipient in the panel (Site Settings > Lead alert emails, up to 10). Sent on the same events as the WhatsApp alert (new leads and converted mobile sign-ins, not Meta imports or repeats); the result is logged on the lead as "Email alert sent" or "Alert failed: ...".
+
+1. Create a Resend account and verify the sending domain (add the DNS records Resend shows).
+2. Create an API key with *Sending access* → `RESEND_API_KEY`.
+3. Set `EMAIL_FROM` to an address on the verified domain, e.g. `Probiz Alerts <notifications@probizfinance.com>`.
+4. In the admin panel, open Site Settings and add the team inboxes under *Lead alert emails*.

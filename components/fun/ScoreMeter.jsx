@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowRight } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { EditableNumber } from "@/components/calculators/SliderField";
 import { useT } from "@/lib/i18n";
 
 const MIN = 300;
@@ -67,7 +68,21 @@ export default function ScoreMeter({ compact = false, value = null }) {
             900
           </text>
         </svg>
-        <p className="-mt-2 text-center font-display text-5xl font-semibold tracking-[-0.04em] tabular-nums">{score}</p>
+        <div className="-mt-2 text-center">
+          {fixed ? (
+            <p className="font-display text-5xl font-semibold tracking-[-0.04em] tabular-nums">{score}</p>
+          ) : (
+            <EditableNumber
+              value={score}
+              onChange={setScore}
+              min={MIN}
+              max={MAX}
+              display={String(score)}
+              aria-label={t("Your credit score")}
+              className="text-center font-display text-5xl font-semibold tracking-[-0.04em] tabular-nums"
+            />
+          )}
+        </div>
         {!fixed && (
           <>
             <label htmlFor={id} className="sr-only">
@@ -84,7 +99,7 @@ export default function ScoreMeter({ compact = false, value = null }) {
               className="range mt-6"
               style={{ "--fill": `${((score - MIN) / (MAX - MIN)) * 100}%` }}
             />
-            <p className="mt-2 text-center text-xs text-muted-foreground">{t("Drag to your score, or a guess.")}</p>
+            <p className="mt-2 text-center text-xs text-muted-foreground">{t("Drag or type your score, or a guess.")}</p>
           </>
         )}
       </div>
