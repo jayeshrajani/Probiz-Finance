@@ -1,6 +1,6 @@
 # Merge and deploy guide: `shivansh_dev` into `main` (for Jayesh)
 
-Maintained by Shivansh; updated with every change pushed to `shivansh_dev`. Last update: 2026-11-18 (instant credit score and ₹99 report).
+Maintained by Shivansh; updated with every change pushed to `shivansh_dev`. Last update: 2026-12-16 (callback pop-up and floating callback button).
 
 How to use: read sections 1-2, then give this file to Copilot and ask it to carry out section 3 ("Steps") one step at a time.
 Steps marked **[Jayesh]** need a person (website dashboards, approvals); Copilot should stop and ask at those.
@@ -24,6 +24,7 @@ New, on top of `main` `06406ed`. List the exact commits with `git log --oneline 
 | **Instant credit score** on the credit page (Surepass): mobile OTP, name/PAN/date of birth, consent, score + band + summary; **full report for ₹99** (Cashfree checkout, private PDF); `CS…` lead per check (NUL converts); 90-day deletion of scores and reports; old `/api/checkCreditScore` and `/api/cashfree/*` stubs removed | **Yes, to switch it on** (step 3.8: Surepass and Cashfree keys). Without them the credit page looks and works as before | [changes/2026-11-18_shivansh_credit-score-surepass.md](changes/2026-11-18_shivansh_credit-score-surepass.md) |
 | **Mobile OTP by SMS only** (owner decision): WhatsApp delivery of codes removed; MSG91 is the only sender | Only MSG91 keys (step 3.7) | [changes/2026-12-04_shivansh_otp-sms-only.md](changes/2026-12-04_shivansh_otp-sms-only.md) |
 | **Microsoft Clarity** (heatmaps, recordings) behind the same consent banner as GA4; never in `/admin-panel`; account page and credit result masked | **Yes, to switch it on** (step 3.6a: `NEXT_PUBLIC_CLARITY_PROJECT_ID`). Without it nothing changes | [changes/2026-12-04_shivansh_microsoft-clarity.md](changes/2026-12-04_shivansh_microsoft-clarity.md) |
+| **Callback pop-up** every minute (with "Don't show this again") and an animated **floating "Get a callback" button** above the WhatsApp button; not on `/get-started` | No | [changes/2026-12-16_shivansh_callback-nudge.md](changes/2026-12-16_shivansh_callback-nudge.md) |
 
 No new packages, no Firestore index or rule changes, no new collections. The `CreditScore` model gains fields (score, band, summary
 figures, masked PAN, PAN hash, consent, dates, report fields) and `email` becomes optional. `.env.example` gains `SUREPASS_*`, `CASHFREE_*`,
@@ -185,7 +186,8 @@ General rule: keep Jayesh's structure (i18n `t()`, layout, new components) and r
 
 | File | Keep from `main` | Add from `shivansh_dev` |
 |---|---|---|
-| `pages/_app.js` | Providers and everything inside them (`I18nProvider`, `SiteSettingsProvider`, `CallbackDialog`, ...) | `<Analytics />` next to `<WhatsAppButton />` and `<Assistant />`, inside the providers |
+| `pages/_app.js` | Providers and everything inside them (`I18nProvider`, `SiteSettingsProvider`, `CallbackDialog`, ...) | `<Analytics />` next to `<WhatsAppButton />` and `<Assistant />`, inside the providers; `nudge={!isLanding}` on `<CallbackDialog />` |
+| `components/site/CallbackDialog.jsx` | `main`'s topics, texts and `t()` | The timer, opt-out, floating button and animated header (whole component from `shivansh_dev`, then re-apply any `main` text change) |
 | `lib/site.js`, `content/company.json` | Address text and map URLs as on `main` (the Hindi dictionary uses the address text as its key) | Nothing, unless `main` changed the address: then update `streetAddress`/`postalCode` in `components/site/Seo.jsx` to match |
 | `components/site/SiteFooter.jsx` | `t()` calls, callback button, layout | `<AddressLink />` in place of the plain address link; "Cookie preferences" button (`gaConfigured && setConsent(null)`) |
 | `pages/about.js`, `pages/contact.js` | `t()` calls | `<AddressLink />` where the address is shown (About) |
@@ -193,7 +195,7 @@ General rule: keep Jayesh's structure (i18n `t()`, layout, new components) and r
 | `components/assistant/Assistant.jsx` | All of `main`'s assistant | `track("chat_open")` when it opens |
 | `lib/callback.js`, `components/forms/ApplicationForm.jsx`, `components/site/NewsletterForm.jsx` | `main`'s logic and `t()` | One `track(...)` call after a successful submit (`generate_lead` / `sign_up`) |
 | `components/templates/ServicePage.jsx` | Everything except the "What we handle." cards and the credit card | The grid of `<ServiceCard section={s} />`; `<CreditCheck />` (instead of `<ScoreMeter compact />`) for `credit-score-check-service` |
-| `styles/globals.css` | All of `main` | The `.svc-*` block (service cards) |
+| `styles/globals.css` | All of `main` | The `.svc-*` block (service cards) and the `.cb-*` block (callback animations) |
 | `server/storage.js`, `server/routes/files.routes.js`, `server/controllers/adminPanel.controller.js` | `main`'s logic | Links carry `by` (staff and lead); `/api/files` writes `DocumentAccess` before sending; `documentAccess` endpoint |
 | `locales/hi/ui.json` | All keys from both sides (it is one flat JSON object; check it still parses) | |
 | `server/leads/intake.js` | `main`'s gate, personas, merge rules | In `upsertLead`: the `signinKey` lock, `verified`, the block "Signed in with an OTP earlier and now applying" (NUL conversion) before `Lead.create`, `ref`/`seq`/`phoneVerified` on create; `leadRef`/`phoneVerified` in the 201 response; the `lead.converted` alert listener; `takeMeta` export |
