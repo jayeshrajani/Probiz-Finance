@@ -61,7 +61,7 @@ export default function App({ Component, pageProps }) {
               <Component {...props} />
               <WhatsAppButton />
               {!isLanding && <Assistant />}
-              <CallbackDialog />
+              <CallbackDialog nudge={!isLanding} />
               <Analytics />
               {!isLanding && <LocationPrompt />}
             </SiteSettingsProvider>

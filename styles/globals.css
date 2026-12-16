@@ -348,6 +348,96 @@
   }
 }
 
+/* Callback button and dialog (CallbackDialog). Resting states are invisible, so reduced motion shows no effects. */
+.cb-ring {
+  transform-origin: 50% 55%;
+  animation: cb-ring 3.2s ease-in-out infinite;
+}
+.cb-ripple {
+  opacity: 0;
+  animation: cb-ripple 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+.cb-ripple-2 {
+  animation-delay: 1.2s;
+}
+.cb-halo {
+  opacity: 0;
+  animation: cb-halo 2.6s ease-out infinite;
+}
+.cb-shine {
+  transform: translateX(-150%) skewX(-12deg);
+  animation: cb-shine 4.5s ease-in-out 1.5s infinite;
+}
+.cb-glow {
+  animation: cb-glow 6s ease-in-out infinite;
+}
+@keyframes cb-ring {
+  0%,
+  58%,
+  100% {
+    transform: rotate(0);
+  }
+  62% {
+    transform: rotate(-16deg);
+  }
+  66% {
+    transform: rotate(14deg);
+  }
+  70% {
+    transform: rotate(-12deg);
+  }
+  74% {
+    transform: rotate(9deg);
+  }
+  78% {
+    transform: rotate(-5deg);
+  }
+  82% {
+    transform: rotate(0);
+  }
+}
+@keyframes cb-ripple {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes cb-halo {
+  0% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--brand) 55%, transparent);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    box-shadow: 0 0 0 16px color-mix(in oklch, var(--brand) 0%, transparent);
+  }
+}
+@keyframes cb-shine {
+  0% {
+    transform: translateX(-150%) skewX(-12deg);
+  }
+  35%,
+  100% {
+    transform: translateX(400%) skewX(-12deg);
+  }
+}
+@keyframes cb-glow {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-18px, 14px) scale(1.15);
+  }
+}
+
 /* Flip cards: the back face is hidden from assistive tech until flipped (see MythFlip). */
 .flip-inner {
   transform-style: preserve-3d;
