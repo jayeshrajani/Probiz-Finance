@@ -83,9 +83,9 @@ export function AddLeadModes({ active }) {
   );
 }
 
-export function AdminOnly({ children, body = "Customer and subscriber lists are limited to admins. Ask an admin if you need something from here." }) {
-  const { isAdmin } = useAdmin();
-  if (isAdmin) return children;
+export function AdminOnly({ children, allowHr = false, body = "Customer and subscriber lists are limited to admins. Ask an admin if you need something from here." }) {
+  const { isAdmin, isHr } = useAdmin();
+  if (isAdmin || (allowHr && isHr)) return children;
   return (
     <Card>
       <Empty title="Admins only" body={body} />

@@ -13,16 +13,21 @@ import {
   CurrencyInr,
   EnvelopeSimple,
   Globe,
+  Handshake,
+  IdentificationBadge,
   List,
   MagnifyingGlass,
   Moon,
   Newspaper,
   PlusCircle,
   ShieldCheck,
+  ShieldStar,
   SignOut,
   SquaresFour,
+  Stack,
   Sun,
   Tray,
+  UserCircle,
   UserCirclePlus,
   UserGear,
   Users,
@@ -48,6 +53,14 @@ const GROUP_TONES = {
 };
 // Older forms stay reachable through the product filter on the leads page.
 const SIDEBAR_GROUPS = Object.keys(GROUP_ICONS);
+// Sections of /admin-panel/team (TABS there, plus the admin's own account); the flag marks admin-only ones.
+const TEAM_LINKS = [
+  ["sales", "Sales team", Handshake],
+  ["ops", "Operations", Stack],
+  ["hr", "HR", IdentificationBadge, true],
+  ["admins", "Admins", ShieldStar, true],
+  ["account", "My account", UserCircle],
+];
 
 function NavLink({ href, icon: Icon, label, active, count, tone, onNavigate }) {
   return (
@@ -83,13 +96,14 @@ function NavLink({ href, icon: Icon, label, active, count, tone, onNavigate }) {
 }
 
 function Sidebar({ onNavigate }) {
-  const { config, counts, staff, isAdmin, isSales, signOut } = useAdmin();
+  const { config, counts, staff, isAdmin, isSales, isHr, signOut } = useAdmin();
   const router = useRouter();
   const onLeads = router.pathname.startsWith("/admin-panel/leads");
   const activeType = onLeads ? router.query.type || null : null;
   const activeScope = router.pathname === "/admin-panel/leads" ? router.query.scope || "" : null;
   const activeGroup = onLeads ? router.query.group || config.types.find((t) => t.type === activeType)?.group || null : null;
   const filteredByProduct = Boolean(activeType || activeGroup);
+  const teamTab = router.pathname === "/admin-panel/team" ? router.query.tab || "sales" : null;
 
   const is = (path) => router.pathname === path;
   const sectionLabel = "px-3 pb-2 text-[0.6875rem] font-medium tracking-[0.08em] text-muted-foreground/70 uppercase";
@@ -102,6 +116,12 @@ function Sidebar({ onNavigate }) {
       </div>
 
       <nav aria-label="Staff" className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
+        {isHr ? (
+          <div className="space-y-0.5">
+            <NavLink href="/admin-panel/careers" icon={Briefcase} label="Careers" active={is("/admin-panel/careers")} onNavigate={onNavigate} />
+          </div>
+        ) : (
+        <>
         <div className="space-y-0.5">
           <NavLink href="/admin-panel/dashboard" icon={SquaresFour} label={isAdmin ? "Overview" : isSales ? "My dashboard" : "My day"} active={is("/admin-panel/dashboard")} onNavigate={onNavigate} />
           {isAdmin ? (
@@ -156,9 +176,29 @@ function Sidebar({ onNavigate }) {
                 <NavLink href="/admin-panel/settings" icon={Globe} label="Website settings" active={is("/admin-panel/settings")} onNavigate={onNavigate} />
               </>
             )}
-            <NavLink href="/admin-panel/team" icon={UserGear} label={isAdmin ? "Team and account" : "My account"} active={is("/admin-panel/team")} onNavigate={onNavigate} />
+            {!isAdmin && <NavLink href="/admin-panel/team" icon={UserGear} label="My account" active={is("/admin-panel/team")} onNavigate={onNavigate} />}
           </div>
         </div>
+        </>
+        )}
+
+        {(isAdmin || isHr) && (
+          <div>
+            <p className={sectionLabel}>{isAdmin ? "Team and account" : "Team"}</p>
+            <div className="space-y-0.5">
+              {TEAM_LINKS.filter(([, , , adminOnly]) => isAdmin || !adminOnly).map(([id, label, icon]) => (
+                <NavLink
+                  key={id}
+                  href={id === "sales" ? "/admin-panel/team" : { pathname: "/admin-panel/team", query: { tab: id } }}
+                  icon={icon}
+                  label={label}
+                  active={teamTab === id}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </nav>
 
       <div className="border-t border-border p-3">
@@ -211,11 +251,18 @@ export default function AdminShell({ title, children }) {
       return;
     }
     Promise.all([adminFetch("admin/me"), adminFetch("admin/config")])
-      .then(([me, cfg]) =>
-        setSession({ staff: me.data, isAdmin: me.data.role === "admin", isSales: me.data.role === "employee" && me.data.persona === "sales", config: cfg.data })
-      )
+      .then(([me, cfg]) => {
+        const employee = me.data.role === "employee";
+        const isHr = employee && me.data.persona === "hr";
+        // HR has no lead access, so anything outside careers and team goes to careers.
+        if (isHr && !["/admin-panel/careers", "/admin-panel/team"].includes(router.pathname)) {
+          router.replace("/admin-panel/careers");
+          return;
+        }
+        setSession({ staff: me.data, isAdmin: me.data.role === "admin", isSales: employee && me.data.persona === "sales", isHr, config: cfg.data });
+        if (!isHr) refreshCounts();
+      })
       .catch(() => router.replace("/admin-panel"));
-    refreshCounts();
   }, [router, refreshCounts]);
 
   useEffect(() => {

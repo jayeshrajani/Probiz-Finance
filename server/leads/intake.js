@@ -7,7 +7,7 @@ const { deleteStoredFile, readUploadToken } = require('../storage');
 const Lead = require('../models/lead.model');
 const User = require('../models/user.model');
 const Employee = require('../models/employee.model');
-const { requireStaff } = require('../middlewares/staffAuth');
+const { requireLeadStaff } = require('../middlewares/staffAuth');
 const { parseBody, runChain } = require('../http');
 const { byType, byFormKey, summarize } = require('../admin/leads');
 const { allow } = require('./rateLimit');
@@ -494,7 +494,7 @@ function installLeadIntake(app, routes) {
   };
   app.post('/api/leads/:formKey', intake('new', 'web_form'));
   // Admins and employees entering a lead by hand (phone call, walk-in) through the same form and checks.
-  app.post('/api/admin/leads/:formKey', requireStaff, intake('staff', 'staff'));
+  app.post('/api/admin/leads/:formKey', requireLeadStaff, intake('staff', 'staff'));
 }
 
 const alertLabel = (lead) => {

@@ -57,7 +57,7 @@ function Leads() {
   const groupDef = config.groups.find((g) => g.id === group);
   const owner = config.employees.find((e) => e.id === scope);
   const adder = isAdmin ? config.employees.find((e) => e.id === addedBy) : null;
-  const opsEmployees = config.employees.filter((e) => e.persona !== "sales");
+  const opsEmployees = config.employees.filter((e) => e.persona === "ops_l1" || e.persona === "ops_l2");
   const salesEmployees = config.employees.filter((e) => e.persona === "sales");
   const heading = typeDef
     ? typeDef.label

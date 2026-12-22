@@ -14,7 +14,7 @@ const { analytics, dayKey, resolveRange, parseDayRange } = require('../admin/ana
 const { ensureBackfilled } = require('../leads/backfill');
 const { emit } = require('../leads/events');
 const { withFileLinks, storedValues, deleteStoredFile, uploadToken } = require('../storage');
-const { PERSONAS, STAGES, STAGE_LABEL, EMAIL_DOMAIN, personaOf, levelOf, stageOf, staffEmail } = require('../admin/personas');
+const { PERSONAS, HR_MANAGED, STAGES, STAGE_LABEL, EMAIL_DOMAIN, personaOf, levelOf, stageOf, staffEmail } = require('../admin/personas');
 const { ensureRefs } = require('../leads/refs');
 const { purgeSigninLeads } = require('../leads/mobile');
 const { salesProgress, parseTarget } = require('../admin/targets');
@@ -31,6 +31,9 @@ const byActivity = (a, b) => new Date(b.lastActivityAt || b.createdAt) - new Dat
 const fail = (res, status, message) => res.status(status).json({ message, status });
 
 const isSales = (req) => !isAdmin(req) && req.staff.persona === 'sales';
+const isHr = (req) => !isAdmin(req) && req.staff.persona === 'hr';
+// Admins manage every employee account; HR only sales and operations.
+const mayManage = (req, persona) => isAdmin(req) || (isHr(req) && HR_MANAGED.includes(persona));
 const myLevel = (req) => (isAdmin(req) ? null : levelOf(req.staff.persona));
 const addedById = (lead) => lead.source?.addedBy?.id || null;
 const handled = (lead, id) => lead.assignedTo === id || (lead.handledBy || []).includes(id);
@@ -48,7 +51,7 @@ const canEdit = (req, lead) =>
   isAdmin(req) || (!lead.archived && Boolean(myLevel(req)) && stageOf(lead) === myLevel(req) && (!lead.assignedTo || lead.assignedTo === req.staff.id));
 // Read-only on top of that: sales see the leads they added, operations the leads they worked before.
 const canSee = (req, lead) =>
-  canEdit(req, lead) || (!lead.archived && (isSales(req) ? addedById(lead) === req.staff.id : handled(lead, req.staff.id)));
+  canEdit(req, lead) || (!lead.archived && !isHr(req) && (isSales(req) ? addedById(lead) === req.staff.id : handled(lead, req.staff.id)));
 
 const addToHandled = (lead, id) => {
   if (id && !(lead.handledBy || []).includes(id)) lead.handledBy = [...(lead.handledBy || []), id];
@@ -572,6 +575,7 @@ exports.employees = async (req, res) => {
   const [employees, leads] = await Promise.all([Employee.find({ deleteFlag: false }).lean(), loadLeads()]);
   res.json({
     data: employees
+      .filter((e) => mayManage(req, personaOf(e)))
       .map(({ password, ...e }) => {
         const id = String(e._id);
         const theirs = leads.filter((l) => l.assignedTo === id);
@@ -607,7 +611,8 @@ exports.addEmployee = async (req, res) => {
   const { name, email, mobile, employeeId, password } = req.body || {};
   const persona = req.body?.persona || 'ops_l1';
   if (!name || !mobile || !employeeId || !password) return fail(res, 400, 'Name, mobile, employee ID and password are all required.');
-  if (!PERSONAS[persona]) return fail(res, 400, 'Choose sales, operations L1 or operations L2.');
+  if (!PERSONAS[persona]) return fail(res, 400, 'Choose a valid role.');
+  if (!mayManage(req, persona)) return fail(res, 403, 'HR can add sales and operations accounts only.');
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return fail(res, 400, 'Enter a valid email.');
   if (String(password).length < 8) return fail(res, 400, 'Use a password of at least 8 characters.');
   const idKey = String(employeeId).trim();
@@ -639,12 +644,14 @@ exports.addEmployee = async (req, res) => {
 // Changing persona would strand the leads they own at their current level, so those must be reassigned first.
 exports.updateEmployee = async (req, res) => {
   const persona = String(req.body?.persona || '');
-  if (!PERSONAS[persona]) return fail(res, 400, 'Choose sales, operations L1 or operations L2.');
+  if (!PERSONAS[persona]) return fail(res, 400, 'Choose a valid role.');
+  if (!mayManage(req, persona)) return fail(res, 403, 'HR can move people between sales and operations only.');
   await ensureBackfilled();
   const result = await transaction(async (tx) => {
     await tx.lock(`employee:persona:${req.params.id}`);
     const target = await Employee.findOne({ _id: req.params.id, deleteFlag: false });
     if (!target) return { error: [404, 'Employee not found.'] };
+    if (!mayManage(req, personaOf(target))) return { error: [403, 'Only admins can change this account.'] };
     if (personaOf(target) === persona) return { target };
     const open = (await Lead.find({ assignedTo: String(target._id) }).lean()).filter((l) => !l.archived && OPEN.has(l.status || 'new'));
     if (open.length) {
@@ -675,6 +682,7 @@ exports.setSalesTarget = async (req, res) => {
 exports.removeEmployee = async (req, res) => {
   const target = await Employee.findOne({ _id: req.params.id, deleteFlag: false });
   if (!target) return fail(res, 404, 'Employee not found.');
+  if (!mayManage(req, personaOf(target))) return fail(res, 403, 'Only admins can remove this account.');
   target.deleteFlag = true;
   await target.save();
   // Their open leads go back to the pool so nothing is stranded; each lead is re-read in its own transaction.
@@ -699,6 +707,7 @@ exports.resetEmployeePassword = async (req, res) => {
   if (next.length < 8) return fail(res, 400, 'Use a password of at least 8 characters.');
   const target = await Employee.findOne({ _id: req.params.id, deleteFlag: false });
   if (!target) return fail(res, 404, 'Employee not found.');
+  if (!mayManage(req, personaOf(target))) return fail(res, 403, 'Only admins can reset this password.');
   target.password = bcrypt.hashSync(next, 10);
   await target.save();
   res.json({ message: 'Password reset.' });

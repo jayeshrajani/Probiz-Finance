@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fieldBase } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminFetch, timeAgo, useAdminData } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
 
@@ -19,11 +18,16 @@ const PERSONA_HINT = {
   sales: "Adds leads and follows their progress",
   ops_l1: "Picks up new leads, forwards to L2",
   ops_l2: "Works leads forwarded by L1",
+  hr: "Runs careers and manages sales and operations accounts",
 };
+// Accounts HR may manage; mirrors HR_MANAGED in server/admin/personas.js.
+const HR_MANAGED = ["sales", "ops_l1", "ops_l2"];
+// Sections are picked from the sidebar (?tab=); keep ids in sync with TEAM_LINKS in AdminShell.
 const TABS = [
   { id: "sales", label: "Sales", personas: ["sales"], add: "Add sales executive", hint: "Add leads and follow their progress." },
   { id: "ops", label: "Operations", personas: ["ops_l1", "ops_l2"], add: "Add to operations", hint: "L1 picks up new leads and forwards them to L2." },
-  { id: "admins", label: "Admins", add: "Add admin", hint: "Full access: every lead, customers, exports and this page." },
+  { id: "hr", label: "HR", personas: ["hr"], add: "Add HR member", hint: "Run careers and manage sales and operations accounts. No access to leads.", adminOnly: true },
+  { id: "admins", label: "Admins", add: "Add admin", hint: "Full access: every lead, customers, exports and this page.", adminOnly: true },
 ];
 
 // Mirrors staffEmail() in server/admin/personas.js; the server adds a number if the address is taken.
@@ -158,7 +162,8 @@ function AddAdmin({ onAdded }) {
 }
 
 function EmployeeList({ list, groups, reload }) {
-  const { config } = useAdmin();
+  const { config, isAdmin } = useAdmin();
+  const roleOptions = (config.personas || []).filter((p) => isAdmin || HR_MANAGED.includes(p.id));
   const [removing, setRemoving] = useState(null);
   const [resetting, setResetting] = useState(null);
   const [password, setPassword] = useState("");
@@ -192,15 +197,17 @@ function EmployeeList({ list, groups, reload }) {
                     <span className="block truncate text-sm font-medium">{e.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{[e.employeeId, e.email, e.mobile].filter(Boolean).join(", ")}</span>
                   </span>
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {e.persona === "sales" ? `${e.added} added, ${e.addedWon} converted` : `${e.active} active, ${e.won} won`}
-                  </span>
+                  {e.persona !== "hr" && (
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {e.persona === "sales" ? `${e.added} added, ${e.addedWon} converted` : `${e.active} active, ${e.won} won`}
+                    </span>
+                  )}
                   <Select value={e.persona} disabled={busy} onValueChange={(next) => next !== e.persona && changeRole(e, next)}>
                     <SelectTrigger size="sm" aria-label={`Change ${e.name}'s role`} className="w-40">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent align="end">
-                      {(config.personas || []).map((p) => (
+                      {roleOptions.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.label}
                         </SelectItem>
@@ -329,24 +336,21 @@ function AdminList({ list, reload }) {
   );
 }
 
-function Members() {
-  const router = useRouter();
-  const tab = TABS.find((t) => t.id === router.query.tab) || TABS[0];
+function Members({ tab }) {
+  const { isAdmin } = useAdmin();
   const employees = useAdminData("admin/employees");
-  const admins = useAdminData("admin/admins");
+  const admins = useAdminData(isAdmin ? "admin/admins" : null);
   const [adding, setAdding] = useState(null);
   const staffList = employees.data?.data || [];
   const adminList = admins.data?.data || [];
-  const countOf = (t) => (t.personas ? staffList.filter((e) => t.personas.includes(e.persona)).length : adminList.length);
   const current = tab.id === "admins" ? admins : employees;
   const members = tab.personas ? staffList.filter((e) => tab.personas.includes(e.persona)) : adminList;
   const open = adding === tab.id;
 
-  const pick = (id) => router.replace({ pathname: router.pathname, query: id === TABS[0].id ? {} : { tab: id } }, undefined, { shallow: true });
-
   return (
     <Panel
-      title="Team"
+      title={`${tab.label} (${members.length})`}
+      description={tab.hint}
       actions={
         <Button size="sm" variant={open ? "ghost" : "outline"} onClick={() => setAdding(open ? null : tab.id)}>
           {open ? <X /> : <UserPlus />} {open ? "Close" : tab.add}
@@ -354,21 +358,8 @@ function Members() {
       }
       bodyClassName="p-0"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 pb-4">
-        <Tabs value={tab.id} onValueChange={pick}>
-          <TabsList aria-label="Team members">
-            {TABS.map((t) => (
-              <TabsTrigger key={t.id} value={t.id} className="px-3">
-                {t.label}
-                <span className="text-xs tabular-nums text-muted-foreground">{countOf(t)}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <p className="text-sm text-muted-foreground">{tab.hint}</p>
-      </div>
       {open && (
-        <div className="border-b border-border bg-secondary/30 p-5">
+        <div className="border-y border-border bg-secondary/30 p-5">
           {tab.personas ? <AddEmployee key={tab.id} personas={tab.personas} onAdded={employees.reload} /> : <AddAdmin onAdded={admins.reload} />}
         </div>
       )}
@@ -447,20 +438,20 @@ function MyAccount() {
 }
 
 function Team() {
-  const { isAdmin } = useAdmin();
+  const { isAdmin, isHr } = useAdmin();
+  const router = useRouter();
+  const tabs = TABS.filter((t) => isAdmin || !t.adminOnly);
+  const tab = (isAdmin || isHr) && router.query.tab !== "account" ? tabs.find((t) => t.id === router.query.tab) || tabs[0] : null;
   return (
     <>
       <PageHeader
-        title={isAdmin ? "Team and account" : "My account"}
-        description={isAdmin ? "Admins manage everything. Employees work the leads you share with them." : "Your details and password."}
+        title={tab ? "Team" : "My account"}
+        description={
+          !tab ? "Your details and password." : isAdmin ? "Admins manage everything. Employees work the leads you share with them." : "Add and manage sales and operations accounts."
+        }
       />
-      {isAdmin ? (
-        <div className="grid items-start gap-6 xl:grid-cols-3">
-          <div className="xl:col-span-2">
-            <Members />
-          </div>
-          <MyAccount />
-        </div>
+      {tab ? (
+        <Members tab={tab} />
       ) : (
         <div className="max-w-xl">
           <MyAccount />

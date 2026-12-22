@@ -17,19 +17,24 @@ const PAGES = [
   { label: "Property listings", href: "/admin-panel/properties", hint: "Page" },
   { label: "Customers", href: "/admin-panel/customers", hint: "Page", adminOnly: true },
   { label: "Subscribers", href: "/admin-panel/subscribers", hint: "Page", adminOnly: true },
-  { label: "Careers and job openings", href: "/admin-panel/careers", hint: "Page", adminOnly: true },
+  { label: "Careers and job openings", href: "/admin-panel/careers", hint: "Page", adminOnly: true, hr: true },
   { label: "Website settings", href: "/admin-panel/settings", hint: "Page", adminOnly: true },
-  { label: "Team and account", staffLabel: "My account", href: "/admin-panel/team", hint: "Page", sales: true },
+  { label: "Team and account", staffLabel: "My account", hrLabel: "Team", href: "/admin-panel/team", hint: "Page", sales: true, hr: true },
 ];
 
 export default function CommandPalette({ open, onClose }) {
-  const { config, isAdmin, isSales } = useAdmin();
+  const { config, isAdmin, isSales, isHr } = useAdmin();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
 
   const items = useMemo(() => {
+    if (isHr) {
+      const pages = PAGES.filter((p) => p.hr).map((p) => ({ ...p, label: p.hrLabel || p.label }));
+      const term = q.trim().toLowerCase();
+      return term ? pages.filter((i) => i.label.toLowerCase().includes(term)) : pages;
+    }
     const pages = PAGES.filter((p) => (isAdmin ? !p.staffOnly : isSales ? p.sales : !p.adminOnly)).map((p) =>
       isAdmin ? p : { ...p, label: (isSales && p.salesLabel) || p.staffLabel || p.label }
     );
@@ -37,7 +42,7 @@ export default function CommandPalette({ open, onClose }) {
     const term = q.trim().toLowerCase();
     const matches = term ? all.filter((i) => i.label.toLowerCase().includes(term)) : all;
     return term ? [{ label: `Search leads for "${q.trim()}"`, href: `/admin-panel/leads?q=${encodeURIComponent(q.trim())}`, hint: "Search" }, ...matches] : matches;
-  }, [q, config.types, isAdmin, isSales]);
+  }, [q, config.types, isAdmin, isSales, isHr]);
 
   useEffect(() => {
     if (!open) return;

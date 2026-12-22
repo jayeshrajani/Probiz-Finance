@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const config = require('../config/auth.config');
 const Admin = require('../models/admin.model');
 const Employee = require('../models/employee.model');
-const { personaOf } = require('../admin/personas');
+const { personaOf, worksLeads } = require('../admin/personas');
 
 const TOKEN_TTL = '7d';
 
@@ -92,6 +92,25 @@ async function requireStaff(req, res, next) {
   return next();
 }
 
+async function requireAdminOrHr(req, res, next) {
+  const staff = await staffFromRequest(req);
+  if (!staff) return deny(res, 'Staff sign-in required.');
+  if (staff.role !== 'admin' && staff.persona !== 'hr') return res.status(403).json({ message: 'Only admins and HR can do this.', status: 403 });
+  req.staff = staff;
+  if (staff.role === 'admin') req.admin = staff.admin;
+  return next();
+}
+
+// Admins and the employees who work leads (not HR).
+async function requireLeadStaff(req, res, next) {
+  const staff = await staffFromRequest(req);
+  if (!staff) return deny(res, 'Staff sign-in required.');
+  if (staff.role !== 'admin' && !worksLeads(staff.persona)) return res.status(403).json({ message: "Your account doesn't have access to leads.", status: 403 });
+  req.staff = staff;
+  if (staff.role === 'admin') req.admin = staff.admin;
+  return next();
+}
+
 // Lets the very first admin be created without a token; after that only admins can add admins.
 async function requireAdminUnlessFirst(req, res, next) {
   const count = await Admin.countDocuments({ deleteFlag: false });
@@ -99,4 +118,4 @@ async function requireAdminUnlessFirst(req, res, next) {
   return requireAdmin(req, res, next);
 }
 
-module.exports = { requireAdmin, requireStaff, requireAdminUnlessFirst, signAdminToken, signStaffToken, isPlatformManager, signPlatformToken };
+module.exports = { requireAdmin, requireStaff, requireAdminOrHr, requireLeadStaff, requireAdminUnlessFirst, signAdminToken, signStaffToken, isPlatformManager, signPlatformToken };

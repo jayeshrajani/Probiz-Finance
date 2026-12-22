@@ -403,7 +403,7 @@ function Careers() {
 export default function CareersAdminPage() {
   return (
     <AdminShell title="Careers">
-      <AdminOnly body="Job openings and applicants can only be managed by admins.">
+      <AdminOnly allowHr body="Job openings and applicants can only be managed by admins and HR.">
         <Careers />
       </AdminOnly>
     </AdminShell>

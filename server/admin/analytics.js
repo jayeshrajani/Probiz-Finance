@@ -1,6 +1,6 @@
 // Date-range numbers for the admin dashboard: volume, conversion, where leads come from and how each advisor performs.
 const { byType } = require('./leads');
-const { PERSONAS, personaOf } = require('./personas');
+const { PERSONAS, personaOf, levelOf } = require('./personas');
 
 const DAY = 24 * 60 * 60 * 1000;
 const IST_OFFSET = 330 * 60 * 1000;
@@ -126,7 +126,7 @@ function analytics({ leads, events, employees, query, now = Date.now() }) {
   const responses = inRange.map(responseMs).filter((v) => v !== null);
 
   const team = employees
-    .filter((e) => personaOf(e) !== 'sales')
+    .filter((e) => levelOf(personaOf(e)))
     .map((e) => {
       const id = String(e._id);
       const theirs = leads.filter((l) => l.assignedTo === id);
