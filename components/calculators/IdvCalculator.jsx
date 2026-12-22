@@ -29,8 +29,8 @@ export default function IdvCalculator() {
   return (
     <div className="grid gap-10 md:grid-cols-[1.1fr_1fr] md:gap-14">
       <div className="grid content-start gap-7">
-        <SliderField label="Ex-showroom price" value={price} onChange={setPrice} min={30000} max={5000000} step={10000} format={formatINR} />
-        <SliderField label="Fitted accessories" value={accessories} onChange={setAccessories} min={0} max={500000} step={5000} format={formatINR} />
+        <SliderField label="Ex-showroom price" value={price} onChange={setPrice} min={30000} max={5000000} inputMax={50000000} step={10000} format={formatINR} />
+        <SliderField label="Fitted accessories" value={accessories} onChange={setAccessories} min={0} max={500000} inputMax={5000000} step={5000} format={formatINR} />
         <div className="grid gap-2">
           <label htmlFor="idv-age" className="text-sm text-muted-foreground">
             {t("Vehicle age")}

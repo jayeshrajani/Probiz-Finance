@@ -27,8 +27,8 @@ export default function EligibilityCalculator() {
   return (
     <div className="grid gap-10 md:grid-cols-[1.1fr_1fr] md:gap-14">
       <div className="grid content-start gap-7">
-        <SliderField label="Monthly income" value={income} onChange={setIncome} min={10000} max={1000000} step={5000} format={formatINR} />
-        <SliderField label="Existing EMIs per month" value={existing} onChange={setExisting} min={0} max={300000} step={1000} format={formatINR} />
+        <SliderField label="Monthly income" value={income} onChange={setIncome} min={10000} max={1000000} inputMax={10000000} step={5000} format={formatINR} />
+        <SliderField label="Existing EMIs per month" value={existing} onChange={setExisting} min={0} max={300000} inputMax={3000000} step={1000} format={formatINR} />
         <SliderField label="Interest rate" value={rate} onChange={setRate} min={6} max={24} step={0.05} format={(v) => v.toFixed(2)} suffix={t("% p.a.")} />
         <SliderField label="Tenure" value={years} onChange={setYears} min={1} max={30} suffix={` ${t(years === 1 ? "year" : "years")}`} />
       </div>

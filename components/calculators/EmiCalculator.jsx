@@ -28,7 +28,7 @@ export default function EmiCalculator({ defaults, compact = false, className, fo
   return (
     <div className={cn("grid gap-8", !compact && "md:grid-cols-[1.1fr_1fr] md:gap-12", className)}>
       <div className="grid content-start gap-7">
-        <SliderField label="Loan amount" value={amount} onChange={setAmount} min={amountStep * 2} max={d.maxAmount} step={amountStep} format={(v) => formatINRShort(v, locale)} />
+        <SliderField label="Loan amount" value={amount} onChange={setAmount} min={amountStep * 2} max={d.maxAmount} inputMax={d.maxAmount * 10} step={amountStep} format={(v) => formatINRShort(v, locale)} />
         <SliderField label="Interest rate" value={rate} onChange={setRate} min={6} max={24} step={0.05} format={(v) => v.toFixed(2)} suffix={t("% p.a.")} />
         <SliderField label="Tenure" value={years} onChange={setYears} min={1} max={d.maxYears} step={1} suffix={` ${t(years === 1 ? "year" : "years")}`} />
       </div>

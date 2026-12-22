@@ -21,7 +21,7 @@ export default function SipCalculator() {
   return (
     <div className="grid gap-10 md:grid-cols-[1.1fr_1fr] md:gap-14">
       <div className="grid content-start gap-7">
-        <SliderField label="Monthly investment" value={monthly} onChange={setMonthly} min={500} max={200000} step={500} format={formatINR} />
+        <SliderField label="Monthly investment" value={monthly} onChange={setMonthly} min={500} max={200000} inputMax={2000000} step={500} format={formatINR} />
         <SliderField label="Expected return" value={rate} onChange={setRate} min={1} max={30} step={0.5} suffix={t("% p.a.")} />
         <SliderField label="Time period" value={years} onChange={setYears} min={1} max={40} suffix={` ${t(years === 1 ? "year" : "years")}`} />
       </div>

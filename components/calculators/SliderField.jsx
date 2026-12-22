@@ -51,10 +51,11 @@ export function EditableNumber({ value, onChange, min, max, step = 1, display, c
 }
 
 // Labelled range slider with an editable number readout; both stay in sync.
-export default function SliderField({ label, value, onChange, min, max, step = 1, format, suffix, className }) {
+// `inputMax` lets typed values go past the slider's end; the thumb then sits at max.
+export default function SliderField({ label, value, onChange, min, max, inputMax = max, step = 1, format, suffix, className }) {
   const t = useT();
   const id = useId();
-  const fill = `${((value - min) / (max - min)) * 100}%`;
+  const fill = `${Math.min(100, ((value - min) / (max - min)) * 100)}%`;
 
   return (
     <div className={cn("grid gap-2", className)}>
@@ -66,7 +67,7 @@ export default function SliderField({ label, value, onChange, min, max, step = 1
           value={value}
           onChange={onChange}
           min={min}
-          max={max}
+          max={inputMax}
           step={step}
           display={`${format ? format(value) : value}${suffix || ""}`}
           aria-label={t(label)}

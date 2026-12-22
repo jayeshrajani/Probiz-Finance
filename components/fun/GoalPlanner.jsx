@@ -70,11 +70,12 @@ export default function GoalPlanner() {
             value={cost}
             min={goal.cost[0]}
             max={goal.cost[1]}
+            inputMax={goal.cost[1] * 10}
             step={goal.cost[2]}
             format={money}
             onChange={(v) => setCosts((c) => ({ ...c, [goalId]: v }))}
           />
-          <SliderField label="Your monthly income" value={income} min={20000} max={500000} step={5000} format={money} onChange={setIncome} />
+          <SliderField label="Your monthly income" value={income} min={20000} max={500000} inputMax={5000000} step={5000} format={money} onChange={setIncome} />
           <p className="text-sm leading-relaxed text-muted-foreground">
             {goal.down ? `${t("Assumes {down}% down payment, so a loan of {loan}.", { down: Math.round(goal.down * 100), loan: money(loan) })} ` : ""}
             {t("Example rate {rate}% over {years} years.", { rate: goal.rate, years: goal.years })}
