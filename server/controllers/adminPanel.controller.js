@@ -32,8 +32,17 @@ const fail = (res, status, message) => res.status(status).json({ message, status
 
 const isSales = (req) => !isAdmin(req) && req.staff.persona === 'sales';
 const isHr = (req) => !isAdmin(req) && req.staff.persona === 'hr';
-// Admins manage every employee account; HR only sales and operations.
-const mayManage = (req, persona) => isAdmin(req) || (isHr(req) && HR_MANAGED.includes(persona));
+// Admins manage every employee account; HR only the sales and operations staff assigned to them.
+const mayManage = (req, persona, target) =>
+  isAdmin(req) || (isHr(req) && HR_MANAGED.includes(persona) && (!target || target.hrOwner === req.staff.id));
+
+// An HR account that leaves (removed or moved to another role) hands its staff back to admins.
+async function releaseHrStaff(hrId) {
+  for (const e of await Employee.find({ hrOwner: hrId, deleteFlag: false })) {
+    e.hrOwner = null;
+    await e.save();
+  }
+}
 const myLevel = (req) => (isAdmin(req) ? null : levelOf(req.staff.persona));
 const addedById = (lead) => lead.source?.addedBy?.id || null;
 const handled = (lead, id) => lead.assignedTo === id || (lead.handledBy || []).includes(id);
@@ -573,9 +582,10 @@ exports.removeAdmin = async (req, res) => {
 
 exports.employees = async (req, res) => {
   const [employees, leads] = await Promise.all([Employee.find({ deleteFlag: false }).lean(), loadLeads()]);
+  const hrName = new Map(employees.filter((e) => personaOf(e) === 'hr').map((e) => [String(e._id), e.name]));
   res.json({
     data: employees
-      .filter((e) => mayManage(req, personaOf(e)))
+      .filter((e) => mayManage(req, personaOf(e), e))
       .map(({ password, ...e }) => {
         const id = String(e._id);
         const theirs = leads.filter((l) => l.assignedTo === id);
@@ -583,6 +593,8 @@ exports.employees = async (req, res) => {
         return {
           ...e,
           persona: personaOf(e),
+          hrOwner: hrName.has(e.hrOwner) ? e.hrOwner : null,
+          hrOwnerName: hrName.get(e.hrOwner) || null,
           active: theirs.filter((l) => OPEN.has(l.status)).length,
           won: theirs.filter((l) => l.status === 'won').length,
           added: added.length,
@@ -633,6 +645,8 @@ exports.addEmployee = async (req, res) => {
       employeeId: idKey,
       roll: PERSONAS[persona].label,
       persona,
+      // Staff HR add stay with them; admins assign owners afterwards.
+      hrOwner: isHr(req) ? req.staff.id : null,
       password: hash,
     });
   });
@@ -651,21 +665,38 @@ exports.updateEmployee = async (req, res) => {
     await tx.lock(`employee:persona:${req.params.id}`);
     const target = await Employee.findOne({ _id: req.params.id, deleteFlag: false });
     if (!target) return { error: [404, 'Employee not found.'] };
-    if (!mayManage(req, personaOf(target))) return { error: [403, 'Only admins can change this account.'] };
+    if (!mayManage(req, personaOf(target), target)) return { error: [403, 'Only admins can change this account.'] };
     if (personaOf(target) === persona) return { target };
     const open = (await Lead.find({ assignedTo: String(target._id) }).lean()).filter((l) => !l.archived && OPEN.has(l.status || 'new'));
     if (open.length) {
       const n = open.length;
       return { error: [409, `${target.name} still owns ${n} open ${n === 1 ? 'lead' : 'leads'}. Reassign ${n === 1 ? 'it' : 'them'} first.`] };
     }
+    const wasHr = personaOf(target) === 'hr';
     target.persona = persona;
     target.roll = PERSONAS[persona].label;
+    if (persona === 'hr') target.hrOwner = null;
     await target.save();
-    return { target };
+    return { target, released: wasHr };
   });
   if (result.error) return fail(res, ...result.error);
+  if (result.released) await releaseHrStaff(String(result.target._id));
   const { password, ...data } = result.target.toObject();
   res.json({ data: { ...data, persona: personaOf(data) } });
+};
+
+exports.setHrOwner = async (req, res) => {
+  const ownerId = req.body?.hrOwner ? String(req.body.hrOwner) : null;
+  const target = await Employee.findOne({ _id: req.params.id, deleteFlag: false });
+  if (!target) return fail(res, 404, 'Employee not found.');
+  if (!HR_MANAGED.includes(personaOf(target))) return fail(res, 400, 'Only sales and operations staff are assigned to HR.');
+  if (ownerId) {
+    const owner = await Employee.findOne({ _id: ownerId, deleteFlag: false }).lean();
+    if (!owner || personaOf(owner) !== 'hr') return fail(res, 400, 'Choose an HR team member.');
+  }
+  target.hrOwner = ownerId;
+  await target.save();
+  res.json({ data: { id: String(target._id), hrOwner: ownerId } });
 };
 
 exports.setSalesTarget = async (req, res) => {
@@ -682,9 +713,10 @@ exports.setSalesTarget = async (req, res) => {
 exports.removeEmployee = async (req, res) => {
   const target = await Employee.findOne({ _id: req.params.id, deleteFlag: false });
   if (!target) return fail(res, 404, 'Employee not found.');
-  if (!mayManage(req, personaOf(target))) return fail(res, 403, 'Only admins can remove this account.');
+  if (!mayManage(req, personaOf(target), target)) return fail(res, 403, 'Only admins can remove this account.');
   target.deleteFlag = true;
   await target.save();
+  if (personaOf(target) === 'hr') await releaseHrStaff(String(target._id));
   // Their open leads go back to the pool so nothing is stranded; each lead is re-read in its own transaction.
   await ensureBackfilled();
   const employeeId = String(target._id);
@@ -707,7 +739,7 @@ exports.resetEmployeePassword = async (req, res) => {
   if (next.length < 8) return fail(res, 400, 'Use a password of at least 8 characters.');
   const target = await Employee.findOne({ _id: req.params.id, deleteFlag: false });
   if (!target) return fail(res, 404, 'Employee not found.');
-  if (!mayManage(req, personaOf(target))) return fail(res, 403, 'Only admins can reset this password.');
+  if (!mayManage(req, personaOf(target), target)) return fail(res, 403, 'Only admins can reset this password.');
   target.password = bcrypt.hashSync(next, 10);
   await target.save();
   res.json({ message: 'Password reset.' });

@@ -26,7 +26,7 @@ const HR_MANAGED = ["sales", "ops_l1", "ops_l2"];
 const TABS = [
   { id: "sales", label: "Sales", personas: ["sales"], add: "Add sales executive", hint: "Add leads and follow their progress." },
   { id: "ops", label: "Operations", personas: ["ops_l1", "ops_l2"], add: "Add to operations", hint: "L1 picks up new leads and forwards them to L2." },
-  { id: "hr", label: "HR", personas: ["hr"], add: "Add HR member", hint: "Run careers and manage sales and operations accounts. No access to leads.", adminOnly: true },
+  { id: "hr", label: "HR", personas: ["hr"], add: "Add HR member", hint: "Run careers and manage the sales and operations staff assigned to them (pick an HR owner on each person). No access to leads.", adminOnly: true },
   { id: "admins", label: "Admins", add: "Add admin", hint: "Full access: every lead, customers, exports and this page.", adminOnly: true },
 ];
 
@@ -161,7 +161,7 @@ function AddAdmin({ onAdded }) {
   );
 }
 
-function EmployeeList({ list, groups, reload }) {
+function EmployeeList({ list, groups, reload, hrStaff = [], managedCount }) {
   const { config, isAdmin } = useAdmin();
   const roleOptions = (config.personas || []).filter((p) => isAdmin || HR_MANAGED.includes(p.id));
   const [removing, setRemoving] = useState(null);
@@ -174,6 +174,14 @@ function EmployeeList({ list, groups, reload }) {
     run(async () => {
       await adminFetch(`admin/employees/${e._id}`, { method: "PUT", body: { persona } });
       toast.success(`${e.name} is now ${personaLabel(config, persona)}`);
+      reload();
+    });
+
+  const changeHr = (e, hrOwner) =>
+    run(async () => {
+      await adminFetch(`admin/employees/${e._id}/hr`, { method: "PUT", body: { hrOwner } });
+      const owner = hrStaff.find((h) => h._id === hrOwner);
+      toast.success(owner ? `${e.name} is now managed by ${owner.name}` : `${e.name} has no HR owner`);
       reload();
     });
 
@@ -197,10 +205,27 @@ function EmployeeList({ list, groups, reload }) {
                     <span className="block truncate text-sm font-medium">{e.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{[e.employeeId, e.email, e.mobile].filter(Boolean).join(", ")}</span>
                   </span>
-                  {e.persona !== "hr" && (
+                  {e.persona !== "hr" ? (
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {e.persona === "sales" ? `${e.added} added, ${e.addedWon} converted` : `${e.active} active, ${e.won} won`}
                     </span>
+                  ) : (
+                    managedCount && <span className="text-xs tabular-nums text-muted-foreground">Manages {managedCount(e._id)}</span>
+                  )}
+                  {isAdmin && e.persona !== "hr" && (
+                    <Select value={e.hrOwner || "none"} disabled={busy} onValueChange={(next) => changeHr(e, next === "none" ? null : next)}>
+                      <SelectTrigger size="sm" aria-label={`HR owner for ${e.name}`} className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="none">No HR owner</SelectItem>
+                        {hrStaff.map((h) => (
+                          <SelectItem key={h._id} value={h._id}>
+                            HR: {h.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   )}
                   <Select value={e.persona} disabled={busy} onValueChange={(next) => next !== e.persona && changeRole(e, next)}>
                     <SelectTrigger size="sm" aria-label={`Change ${e.name}'s role`} className="w-40">
@@ -369,7 +394,13 @@ function Members({ tab }) {
       ) : members.length === 0 && tab.id !== "ops" ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground">Nobody here yet. Use {tab.add.toLowerCase()} above.</p>
       ) : tab.personas ? (
-        <EmployeeList list={members} groups={tab.personas.length > 1 ? tab.personas : null} reload={employees.reload} />
+        <EmployeeList
+          list={members}
+          groups={tab.personas.length > 1 ? tab.personas : null}
+          reload={employees.reload}
+          hrStaff={staffList.filter((e) => e.persona === "hr")}
+          managedCount={(id) => staffList.filter((e) => e.hrOwner === id).length}
+        />
       ) : (
         <AdminList list={members} reload={admins.reload} />
       )}
@@ -447,7 +478,7 @@ function Team() {
       <PageHeader
         title={tab ? "Team" : "My account"}
         description={
-          !tab ? "Your details and password." : isAdmin ? "Admins manage everything. Employees work the leads you share with them." : "Add and manage sales and operations accounts."
+          !tab ? "Your details and password." : isAdmin ? "Admins manage everything. Employees work the leads you share with them." : "The sales and operations staff assigned to you. People you add are assigned to you."
         }
       />
       {tab ? (

@@ -26,12 +26,13 @@ module.exports = (app) => {
     app.post('/api/admin/leads-import/meta', requireAdmin, metaImport.importMetaLeads);
     app.get('/api/admin/admins', requireAdmin, panel.admins);
     app.delete('/api/admin/admins/:id', requireAdmin, panel.removeAdmin);
-    // HR manages sales and operations accounts only; the controller enforces that.
+    // HR manages only the sales and operations staff an admin assigned to them; the controller enforces that.
     app.get('/api/admin/employees', requireAdminOrHr, panel.employees);
     app.post('/api/admin/employees', requireAdminOrHr, panel.addEmployee);
     app.put('/api/admin/employees/:id', requireAdminOrHr, panel.updateEmployee);
     app.delete('/api/admin/employees/:id', requireAdminOrHr, panel.removeEmployee);
     app.put('/api/admin/employees/:id/password', requireAdminOrHr, panel.resetEmployeePassword);
+    app.put('/api/admin/employees/:id/hr', requireAdmin, panel.setHrOwner);
     app.put('/api/admin/employees/:id/target', requireAdmin, panel.setSalesTarget);
     // Admin-only: shows how the client address is resolved behind the hosting proxy (sets TRUST_PROXY_HOPS).
     app.get('/api/admin/client-ip', requireAdmin, panel.clientIp);
