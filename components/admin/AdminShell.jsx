@@ -35,7 +35,7 @@ import {
 import CommandPalette from "@/components/admin/CommandPalette";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { adminFetch, clearToken, getToken } from "@/lib/admin-api";
+import { adminFetch, clearToken, getToken, TOKEN_KEY } from "@/lib/admin-api";
 import { useAdminTheme } from "@/lib/admin-theme";
 import { cn } from "@/lib/utils";
 
@@ -264,6 +264,15 @@ export default function AdminShell({ title, children }) {
       })
       .catch(() => router.replace("/admin-panel"));
   }, [router, refreshCounts]);
+
+  useEffect(() => {
+    // The sign-in is shared by every tab; signing in as someone else elsewhere must not leave this tab showing the old account.
+    const onStorage = (e) => {
+      if (e.key === TOKEN_KEY) window.location.reload();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   useEffect(() => {
     const onKey = (e) => {
