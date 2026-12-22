@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/router";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { PencilSimple, Plus, SpinnerGap, Trash } from "@phosphor-icons/react";
+import { FilePdf, PencilSimple, Plus, SpinnerGap, Trash } from "@phosphor-icons/react";
 import AdminShell from "@/components/admin/AdminShell";
 import { AdminOnly, ConfirmDialog, Empty, ErrorNote, LoadingRows, PageHeader, Panel } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fieldBase } from "@/components/ui/input";
-import { adminFetch, timeAgo, useAdminData } from "@/lib/admin-api";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { adminFetch, formatDateTime, timeAgo, useAdminData } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
 
 const field = cn(fieldBase, "h-10 text-sm");
@@ -103,7 +105,7 @@ function JobDialog({ job, onClose, onSaved }) {
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{editing ? `Edit ${job.jobId}` : "Add a job"}</DialogTitle>
-          <DialogDescription>Open jobs appear on the public careers page. Applicants email their CV with the job ID in the subject.</DialogDescription>
+          <DialogDescription>Open jobs appear on the public careers page, where candidates apply with their details and resume (Applicants tab).</DialogDescription>
         </DialogHeader>
         <form id="job-form" onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
           <Field id="job-jobId" label="Job ID" required value={v.jobId} onChange={set("jobId")} error={errors.jobId} placeholder="PF-MKT-203" hint="Letters, numbers and dashes. Must be unique." autoComplete="off" />
@@ -146,13 +148,11 @@ function JobDialog({ job, onClose, onSaved }) {
   );
 }
 
-function Jobs() {
-  const { data, error, loading, reload } = useAdminData("admin/jobs");
-  const [editing, setEditing] = useState(null);
+function Jobs({ jobs, appliedCount, onApplicants, editing, setEditing }) {
+  const { data, error, loading, reload } = jobs;
   const [target, setTarget] = useState(null);
   const [busy, setBusy] = useState(false);
   const rows = data?.data || [];
-  const open = rows.filter((r) => r.status === "open").length;
 
   async function remove() {
     setBusy(true);
@@ -170,11 +170,6 @@ function Jobs() {
 
   return (
     <>
-      <PageHeader title="Careers" description={`${open} open of ${rows.length} jobs. Open jobs are listed on the public careers page.`}>
-        <Button size="sm" onClick={() => setEditing({})}>
-          <Plus /> Add job
-        </Button>
-      </PageHeader>
       <ErrorNote error={error} onRetry={reload} />
       <Panel bodyClassName="p-0">
         {loading && !data ? (
@@ -190,6 +185,9 @@ function Jobs() {
                   <span className="block truncate text-sm font-medium">{r.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">{[r.team, r.location, r.updatedAt && `updated ${timeAgo(r.updatedAt)}`].filter(Boolean).join(" · ")}</span>
                 </span>
+                <button type="button" onClick={() => onApplicants(`job:${r.id}`)} className="hidden text-sm whitespace-nowrap text-muted-foreground tabular-nums hover:text-foreground hover:underline sm:block">
+                  {appliedCount(`job:${r.id}`)} applicants
+                </button>
                 <span className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap">
                   <span aria-hidden className={cn("size-2 rounded-full", r.status === "open" ? "bg-emerald-500" : "bg-muted-foreground/40")} />
                   {r.status === "open" ? "Open" : "Closed"}
@@ -227,11 +225,186 @@ function Jobs() {
   );
 }
 
+const STATUS_LABEL = { new: "New", contacted: "Contacted", shortlisted: "Shortlisted", rejected: "Not selected", hired: "Hired" };
+const forKey = (a) => (a.kind === "job" ? `job:${a.jobRef}` : `programme:${a.programme}`);
+// Resume links are signed for 10 minutes; refreshing a little sooner keeps them working while the page is open.
+const LINK_REFRESH_MS = 8 * 60 * 1000;
+
+function Applicants({ apps, filter, setFilter }) {
+  const { data, error, loading, reload } = apps;
+  const [status, setStatus] = useState("");
+  const [target, setTarget] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const all = data?.data || [];
+  const options = [...new Map(all.map((a) => [forKey(a), a.appliedFor])).entries()];
+  const rows = all.filter((a) => (!filter || forKey(a) === filter) && (!status || a.status === status));
+
+  useEffect(() => {
+    const timer = setInterval(reload, LINK_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [reload]);
+
+  async function setRowStatus(a, next) {
+    try {
+      await adminFetch(`admin/careers/applications/${encodeURIComponent(a.id)}`, { method: "PATCH", body: { status: next } });
+      toast.success(`${a.name}: ${STATUS_LABEL[next]}`);
+      reload();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await adminFetch(`admin/careers/applications/${encodeURIComponent(target.id)}`, { method: "DELETE" });
+      toast.success(`${target.name}'s application deleted`);
+      setTarget(null);
+      reload();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <ErrorNote error={error} onRetry={reload} />
+      <Panel bodyClassName="p-0">
+        <div className="flex flex-wrap gap-3 border-b border-border p-3">
+          <select aria-label="Applied for" value={filter} onChange={(e) => setFilter(e.target.value)} className={cn(field, "w-full sm:w-64")}>
+            <option value="">Every role and programme</option>
+            {options.map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={cn(field, "w-full sm:w-44")}>
+            <option value="">Any status</option>
+            {Object.entries(STATUS_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {loading && !data ? (
+          <LoadingRows />
+        ) : rows.length === 0 ? (
+          <Empty title={all.length ? "No applicants match" : "No applicants yet"} body={all.length ? "Try another role or status." : "Applications sent from the careers page show up here."} />
+        ) : (
+          <ul className="divide-y divide-border">
+            {rows.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                <span className="min-w-0 flex-1 basis-60">
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{a.name}</span>
+                    {a.status === "new" && <span className="shrink-0 rounded bg-brand-soft px-1.5 text-[0.625rem] leading-4 font-medium text-brand-ink">New</span>}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground" title={formatDateTime(a.createdAt)}>
+                    {[a.appliedFor, a.city, timeAgo(a.createdAt)].filter(Boolean).join(" · ")}
+                  </span>
+                  {a.detail && <span className="block truncate text-xs text-muted-foreground" title={a.detail}>{a.detail}</span>}
+                </span>
+                <span className="min-w-0 basis-40 text-sm">
+                  <a href={`tel:+91${a.mobile}`} className="block tabular-nums hover:underline">
+                    {a.mobile}
+                  </a>
+                  {a.email && (
+                    <a href={`mailto:${a.email}`} className="block truncate text-xs text-muted-foreground hover:underline">
+                      {a.email}
+                    </a>
+                  )}
+                </span>
+                {a.resume ? (
+                  <Button asChild size="sm" variant="outline">
+                    <a href={a.resume} target="_blank" rel="noopener noreferrer">
+                      <FilePdf /> Resume
+                    </a>
+                  </Button>
+                ) : (
+                  <span className="w-[5.75rem] text-xs text-muted-foreground">No resume</span>
+                )}
+                <select aria-label={`Status for ${a.name}`} value={a.status} onChange={(e) => setRowStatus(a, e.target.value)} className={cn(field, "h-8 w-36")}>
+                  {Object.entries(STATUS_LABEL).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <Button size="icon-sm" variant="ghost" aria-label={`Delete ${a.name}'s application`} className="text-muted-foreground hover:text-destructive" onClick={() => setTarget(a)}>
+                  <Trash />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+      <ConfirmDialog
+        open={Boolean(target)}
+        title={`Delete ${target?.name}'s application?`}
+        body="The application and its resume are removed for good."
+        busy={busy}
+        onConfirm={remove}
+        onClose={() => setTarget(null)}
+      />
+    </>
+  );
+}
+
+function Careers() {
+  const router = useRouter();
+  const tab = router.query.tab === "applicants" ? "applicants" : "jobs";
+  const filter = typeof router.query.for === "string" ? router.query.for : "";
+  const jobs = useAdminData("admin/jobs");
+  const apps = useAdminData("admin/careers/applications");
+  const [editing, setEditing] = useState(null);
+  const jobRows = jobs.data?.data || [];
+  const appRows = apps.data?.data || [];
+  const open = jobRows.filter((r) => r.status === "open").length;
+  const fresh = appRows.filter((a) => a.status === "new").length;
+  const appliedCount = (key) => appRows.filter((a) => forKey(a) === key).length;
+
+  const go = (query) => router.replace({ pathname: router.pathname, query }, undefined, { shallow: true });
+
+  return (
+    <>
+      <PageHeader
+        title="Careers"
+        description={tab === "jobs" ? `${open} open of ${jobRows.length} jobs. Open jobs are listed on the public careers page.` : `${appRows.length} applications, ${fresh} new.`}
+      >
+        {tab === "jobs" && (
+          <Button size="sm" onClick={() => setEditing({})}>
+            <Plus /> Add job
+          </Button>
+        )}
+      </PageHeader>
+      <Tabs value={tab} onValueChange={(v) => go(v === "jobs" ? {} : { tab: v })} className="mb-4">
+        <TabsList aria-label="Careers">
+          <TabsTrigger value="jobs" className="px-3">
+            Jobs <span className="text-xs tabular-nums text-muted-foreground">{jobRows.length}</span>
+          </TabsTrigger>
+          <TabsTrigger value="applicants" className="px-3">
+            Applicants <span className="text-xs tabular-nums text-muted-foreground">{appRows.length}</span>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {tab === "jobs" ? (
+        <Jobs jobs={jobs} appliedCount={appliedCount} onApplicants={(key) => go({ tab: "applicants", for: key })} editing={editing} setEditing={setEditing} />
+      ) : (
+        <Applicants apps={apps} filter={filter} setFilter={(key) => go(key ? { tab: "applicants", for: key } : { tab: "applicants" })} />
+      )}
+    </>
+  );
+}
+
 export default function CareersAdminPage() {
   return (
     <AdminShell title="Careers">
-      <AdminOnly body="Job openings can only be managed by admins.">
-        <Jobs />
+      <AdminOnly body="Job openings and applicants can only be managed by admins.">
+        <Careers />
       </AdminOnly>
     </AdminShell>
   );

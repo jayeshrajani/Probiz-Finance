@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
-import { ArrowRight, Briefcase, Check, Clock, EnvelopeSimple, ListChecks, MapPin, Target, UsersThree } from "@phosphor-icons/react";
+import { ArrowRight, Briefcase, Check, Clock, ListChecks, MapPin, PaperPlaneTilt, Target, UsersThree } from "@phosphor-icons/react";
 import Breadcrumbs from "@/components/blocks/Breadcrumbs";
-import CareersApply from "@/components/careers/CareersApply";
+import CareersApply, { ApplyForm } from "@/components/careers/CareersApply";
 import HiringAreas from "@/components/careers/HiringAreas";
 import { CheckList, StepList } from "@/components/careers/ProgrammeParts";
 import BackgroundPaths from "@/components/kokonutui/background-paths";
@@ -14,7 +14,6 @@ import { getJSON } from "@/lib/api";
 import { joiningSteps, programmeBySlug, programmes, whyProbiz } from "@/lib/careers";
 import { useT } from "@/lib/i18n";
 import { localePropsWith } from "@/lib/i18n-static";
-import { useSiteSettings } from "@/lib/site-settings";
 
 export const getStaticProps = localePropsWith("company");
 
@@ -43,14 +42,13 @@ const facts = (j, t) =>
 // Jobs published from the admin panel; the section stays hidden while there are none.
 function OpenRoles({ jobs }) {
   const t = useT();
-  const { emailHref } = useSiteSettings();
-  const applyHref = (j) => `${emailHref}?subject=${encodeURIComponent(`Application: ${j.jobId} - ${j.title}`)}`;
+  const [applying, setApplying] = useState(null);
   return (
-    <section className="section border-t border-border">
+    <section id="open-roles" className="section scroll-mt-20 border-t border-border">
       <div className="container-page">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <h2 className="display-2">{jobs.length === 1 ? t("{n} open role.", { n: jobs.length }) : t("{n} open roles.", { n: jobs.length })}</h2>
-          <p className="max-w-sm text-sm text-muted-foreground">{t("Quote the job ID in your email subject when you apply, so your CV reaches the right hiring manager.")}</p>
+          <p className="max-w-sm text-sm text-muted-foreground">{t("Open a role to apply with your details and resume. Our hiring team will call you.")}</p>
         </div>
         <Accordion type="single" collapsible className="mt-10 grid gap-4">
           {jobs.map((r) => (
@@ -104,15 +102,17 @@ function OpenRoles({ jobs }) {
                         </div>
                       ))}
                   </div>
-                  <div className="mt-6 flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm text-muted-foreground">
-                      {t("Email your CV with")} <span className="font-mono text-foreground">{r.jobId}</span> {t("in the subject line.")}
-                    </p>
-                    <Button asChild className="w-fit">
-                      <a href={applyHref(r)}>
-                        <EnvelopeSimple weight="bold" /> {t("Apply for {jobId}", { jobId: r.jobId })}
-                      </a>
-                    </Button>
+                  <div className="mt-6 border-t border-border pt-6">
+                    {applying === r.id ? (
+                      <div className="max-w-2xl">
+                        <p className="mb-5 font-semibold">{t("Apply for {jobId}", { jobId: r.jobId })}</p>
+                        <ApplyForm job={r} />
+                      </div>
+                    ) : (
+                      <Button className="w-fit" onClick={() => setApplying(r.id)}>
+                        <PaperPlaneTilt weight="fill" /> {t("Apply for {jobId}", { jobId: r.jobId })}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </AccordionContent>
@@ -150,8 +150,8 @@ export default function CareersPage() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <a href="#apply">
-                {t("Apply now")} <ArrowRight weight="bold" />
+              <a href={jobs.length ? "#open-roles" : "#apply"}>
+                {jobs.length ? t("See open roles") : t("Apply now")} <ArrowRight weight="bold" />
               </a>
             </Button>
             <Button asChild size="lg" variant="outline">
@@ -162,6 +162,8 @@ export default function CareersPage() {
           </div>
         </section>
       </BackgroundPaths>
+
+      {jobs.length > 0 && <OpenRoles jobs={jobs} />}
 
       <section className="section border-t border-border">
         <div className="container-page">
@@ -235,8 +237,6 @@ export default function CareersPage() {
       </section>
 
       <HiringAreas />
-
-      {jobs.length > 0 && <OpenRoles jobs={jobs} />}
 
       <CareersApply programme={programmeBySlug[slug]} onProgrammeChange={setSlug} title="Join ProBiz Finance." />
     </SiteLayout>
