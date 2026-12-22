@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowSquareOut, DownloadSimple, MagnifyingGlass, Phone, Plus, SealCheck, UploadSimple, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, DownloadSimple, MagnifyingGlass, Phone, Plus, SealCheck, X } from "@phosphor-icons/react";
 import AdminShell, { useAdmin } from "@/components/admin/AdminShell";
 import { Empty, ErrorNote, LoadingRows, PageHeader, Pager, StatusBadge } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -189,13 +189,6 @@ function Leads() {
         {isAdmin && (
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={exporting || !allCount}>
             <DownloadSimple /> {exporting ? "Exporting..." : "Export CSV"}
-          </Button>
-        )}
-        {isAdmin && (
-          <Button asChild variant="outline" size="sm">
-            <Link href="/admin-panel/leads/import">
-              <UploadSimple /> Import Meta leads
-            </Link>
           </Button>
         )}
         <Button asChild size="sm">

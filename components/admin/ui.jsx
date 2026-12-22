@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CaretLeft, CaretRight, SpinnerGap } from "@phosphor-icons/react";
 import { useAdmin } from "@/components/admin/AdminShell";
 import {
@@ -52,6 +53,33 @@ export function StatusBadge({ status, className }) {
       <span aria-hidden className={cn("size-2 shrink-0 rounded-full", meta.dot)} />
       {meta.label}
     </span>
+  );
+}
+
+// Admins add leads one at a time or import a Meta lead ads export; employees only see the first.
+export function AddLeadModes({ active }) {
+  const { isAdmin } = useAdmin();
+  if (!isAdmin) return null;
+  const modes = [
+    ["new", "/admin-panel/leads/new", "One lead"],
+    ["import", "/admin-panel/leads/import", "Import from Meta"],
+  ];
+  return (
+    <nav aria-label="How to add leads" className="inline-flex h-9 items-center rounded-lg bg-muted p-[3px] text-sm">
+      {modes.map(([id, href, label]) => (
+        <Link
+          key={id}
+          href={href}
+          aria-current={active === id ? "page" : undefined}
+          className={cn(
+            "inline-flex h-full items-center rounded-md px-3 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:outline-none",
+            active === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

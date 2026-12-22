@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
-import { ArrowLeft, DownloadSimple, FileCsv, SpinnerGap, UploadSimple } from "@phosphor-icons/react";
+import { DownloadSimple, FileCsv, SpinnerGap, UploadSimple } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import AdminShell, { useAdmin } from "@/components/admin/AdminShell";
-import { AdminOnly, ErrorNote, PageHeader, Panel } from "@/components/admin/ui";
+import { AddLeadModes, AdminOnly, ErrorNote, PageHeader, Panel } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -333,12 +333,8 @@ function Import() {
 export default function ImportLeadsPage() {
   return (
     <AdminShell title="Import Meta leads">
-      <PageHeader title="Import Meta leads" description="Leads from Facebook and Instagram lead ads, from the CSV export.">
-        <Button asChild variant="outline" size="sm">
-          <Link href="/admin-panel/leads">
-            <ArrowLeft /> All leads
-          </Link>
-        </Button>
+      <PageHeader title="Add leads" description="Import Facebook and Instagram lead ads from Meta's CSV export.">
+        <AddLeadModes active="import" />
       </PageHeader>
       <AdminOnly body="Importing leads is limited to admins.">
         <Import />

@@ -119,7 +119,7 @@ function Sidebar({ onNavigate }) {
               <NavLink href="/admin-panel/leads?scope=handled" icon={ClockCounterClockwise} label="Handled earlier" active={activeScope === "handled" && !filteredByProduct} onNavigate={onNavigate} />
             </>
           )}
-          <NavLink href="/admin-panel/leads/new" icon={PlusCircle} label="Add a lead" active={is("/admin-panel/leads/new")} onNavigate={onNavigate} />
+          <NavLink href="/admin-panel/leads/new" icon={PlusCircle} label="Add a lead" active={is("/admin-panel/leads/new") || is("/admin-panel/leads/import")} onNavigate={onNavigate} />
         </div>
 
         {!isSales && (

@@ -6,7 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { Plus, SpinnerGap, WarningCircle, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import AdminShell, { useAdmin } from "@/components/admin/AdminShell";
-import { PageHeader, Panel } from "@/components/admin/ui";
+import { PageHeader, Panel, AddLeadModes } from "@/components/admin/ui";
 import FileSlot from "@/components/forms/FileSlot";
 import FormField from "@/components/forms/FormField";
 import { Button } from "@/components/ui/button";
@@ -339,7 +339,9 @@ function NewLead() {
 export default function NewLeadPage() {
   return (
     <AdminShell title="Add a lead">
-      <PageHeader title="Add a lead" description="For customers who called, walked in or were referred. The same checks as the website form apply." />
+      <PageHeader title="Add a lead" description="For customers who called, walked in or were referred. The same checks as the website form apply.">
+        <AddLeadModes active="new" />
+      </PageHeader>
       <NewLead />
     </AdminShell>
   );
