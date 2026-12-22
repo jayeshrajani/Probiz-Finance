@@ -1,14 +1,16 @@
 "use client";
 
+import { useRouter } from "next/router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Key, SpinnerGap, Trash, UserPlus } from "@phosphor-icons/react";
+import { Key, SpinnerGap, Trash, UserPlus, X } from "@phosphor-icons/react";
 import AdminShell, { personaLabel, useAdmin } from "@/components/admin/AdminShell";
 import { ConfirmDialog, ErrorNote, LoadingRows, PageHeader, Panel } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fieldBase } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminFetch, timeAgo, useAdminData } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
 
@@ -18,11 +20,11 @@ const PERSONA_HINT = {
   ops_l1: "Picks up new leads, forwards to L2",
   ops_l2: "Works leads forwarded by L1",
 };
-const PERSONA_TONE = {
-  sales: "bg-violet-500/12 text-violet-700 dark:text-violet-300",
-  ops_l1: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
-  ops_l2: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
-};
+const TABS = [
+  { id: "sales", label: "Sales", personas: ["sales"], add: "Add sales executive", hint: "Add leads and follow their progress." },
+  { id: "ops", label: "Operations", personas: ["ops_l1", "ops_l2"], add: "Add to operations", hint: "L1 picks up new leads and forwards them to L2." },
+  { id: "admins", label: "Admins", add: "Add admin", hint: "Full access: every lead, customers, exports and this page." },
+];
 
 // Mirrors staffEmail() in server/admin/personas.js; the server adds a number if the address is taken.
 function emailPreview(config, name, persona) {
@@ -56,34 +58,35 @@ function useSubmit() {
   return [busy, run];
 }
 
-function AddEmployee({ onAdded }) {
+function AddEmployee({ personas, onAdded }) {
   const { config } = useAdmin();
-  const blank = { name: "", persona: "", mobile: "", employeeId: "", password: "" };
+  const options = (config.personas || []).filter((p) => personas.includes(p.id));
+  const blank = { name: "", persona: personas.length === 1 ? personas[0] : "", mobile: "", employeeId: "", password: "" };
   const [v, setV] = useState(blank);
   const [created, setCreated] = useState(null);
   const [busy, run] = useSubmit();
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const preview = emailPreview(config, v.name, v.persona);
   return (
-    <Panel title="Add an employee" description="Pick their role; the sign-in email is made from their first name and role.">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!v.persona) return toast.error("Choose a role.");
-          run(async () => {
-            const res = await adminFetch("admin/employees", { method: "POST", body: v });
-            toast.success(`${v.name} can now sign in as ${res.data.email}`);
-            setCreated({ name: v.name, email: res.data.email });
-            setV(blank);
-            onAdded();
-          });
-        }}
-        className="grid gap-4 sm:grid-cols-2"
-      >
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!v.persona) return toast.error("Choose a level.");
+        run(async () => {
+          const res = await adminFetch("admin/employees", { method: "POST", body: v });
+          toast.success(`${v.name} can now sign in as ${res.data.email}`);
+          setCreated({ name: v.name, email: res.data.email });
+          setV(blank);
+          onAdded();
+        });
+      }}
+      className="grid gap-4 sm:grid-cols-2"
+    >
+      {options.length > 1 && (
         <fieldset className="grid gap-1.5 sm:col-span-2">
-          <legend className="mb-1.5 text-sm font-medium">Role</legend>
-          <div role="radiogroup" aria-label="Role" className="grid gap-2 sm:grid-cols-3">
-            {(config.personas || []).map((p) => (
+          <legend className="mb-1.5 text-sm font-medium">Level</legend>
+          <div role="radiogroup" aria-label="Level" className="grid gap-2 sm:grid-cols-2">
+            {options.map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -101,41 +104,66 @@ function AddEmployee({ onAdded }) {
             ))}
           </div>
         </fieldset>
-        <Field label="Full name" required value={v.name} onChange={set("name")} autoComplete="off" />
-        <div className="grid gap-1.5 text-sm font-medium">
-          Sign-in email
-          <p className={cn(field, "flex items-center truncate bg-secondary/60", !preview && "text-muted-foreground")} aria-live="polite">
-            {preview || "Enter a name and pick a role"}
+      )}
+      <Field label="Full name" required value={v.name} onChange={set("name")} autoComplete="off" />
+      <div className="grid gap-1.5 text-sm font-medium">
+        Sign-in email
+        <p className={cn(field, "flex items-center truncate bg-secondary/60", !preview && "text-muted-foreground")} aria-live="polite">
+          {preview || "Enter a name"}
+        </p>
+      </div>
+      <Field label="Mobile" type="tel" required value={v.mobile} onChange={set("mobile")} autoComplete="off" />
+      <Field label="Employee ID" required value={v.employeeId} onChange={set("employeeId")} placeholder="PBZ-003" autoComplete="off" />
+      <Field label="Temporary password" type="password" required minLength={8} value={v.password} onChange={set("password")} autoComplete="new-password" />
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <Button type="submit" disabled={busy}>
+          {busy ? <SpinnerGap className="animate-spin" /> : <UserPlus />} Add employee
+        </Button>
+        {created && (
+          <p className="text-sm text-muted-foreground">
+            {created.name} signs in as <span className="font-medium text-foreground select-all">{created.email}</span>
           </p>
-        </div>
-        <Field label="Mobile" type="tel" required value={v.mobile} onChange={set("mobile")} autoComplete="off" />
-        <Field label="Employee ID" required value={v.employeeId} onChange={set("employeeId")} placeholder="PBZ-003" autoComplete="off" />
-        <Field label="Temporary password" type="password" required minLength={8} value={v.password} onChange={set("password")} autoComplete="new-password" />
-        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <Button type="submit" disabled={busy}>
-            {busy ? <SpinnerGap className="animate-spin" /> : <UserPlus />} Add employee
-          </Button>
-          {created && (
-            <p className="text-sm text-muted-foreground">
-              {created.name} signs in as <span className="font-medium text-foreground select-all">{created.email}</span>
-            </p>
-          )}
-        </div>
-      </form>
-    </Panel>
+        )}
+      </div>
+    </form>
   );
 }
 
-const PERSONA_ORDER = ["sales", "ops_l1", "ops_l2"];
+function AddAdmin({ onAdded }) {
+  const blank = { admin_Name: "", admin_Email: "", password: "" };
+  const [v, setV] = useState(blank);
+  const [busy, run] = useSubmit();
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (v.password.length < 8) return toast.error("Use a password of at least 8 characters.");
+        run(async () => {
+          await adminFetch("createAdmin", { method: "POST", body: v });
+          toast.success(`${v.admin_Name} is now an admin`);
+          setV(blank);
+          onAdded();
+        });
+      }}
+      className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
+    >
+      <Field label="Name" required value={v.admin_Name} onChange={(e) => setV({ ...v, admin_Name: e.target.value })} autoComplete="off" />
+      <Field label="Email" type="email" required value={v.admin_Email} onChange={(e) => setV({ ...v, admin_Email: e.target.value })} autoComplete="off" />
+      <Field label="Password" type="password" required value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} autoComplete="new-password" />
+      <Button type="submit" disabled={busy}>
+        {busy ? <SpinnerGap className="animate-spin" /> : <UserPlus />} Add admin
+      </Button>
+    </form>
+  );
+}
 
-function Employees() {
+function EmployeeList({ list, groups, reload }) {
   const { config } = useAdmin();
-  const { data, error, loading, reload } = useAdminData("admin/employees");
   const [removing, setRemoving] = useState(null);
   const [resetting, setResetting] = useState(null);
   const [password, setPassword] = useState("");
   const [busy, run] = useSubmit();
-  const list = [...(data?.data || [])].sort((a, b) => PERSONA_ORDER.indexOf(a.persona) - PERSONA_ORDER.indexOf(b.persona));
+  const sections = groups ? groups.map((id) => [personaLabel(config, id), list.filter((e) => e.persona === id)]) : [[null, list]];
 
   const changeRole = (e, persona) =>
     run(async () => {
@@ -146,53 +174,53 @@ function Employees() {
 
   return (
     <>
-      <Panel title="Employees" description="Sales add leads. Operations L1 picks them up and forwards to L2." bodyClassName="p-0">
-        <ErrorNote error={error} onRetry={reload} />
-        {loading && !data ? (
-          <LoadingRows rows={3} />
-        ) : list.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted-foreground">No employees yet. Add your first one below.</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {list.map((e) => (
-              <li key={e._id} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <span className="truncate">{e.name}</span>
-                    <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium", PERSONA_TONE[e.persona])}>{personaLabel(config, e.persona)}</span>
+      {sections.map(([title, items]) => (
+        <section key={title || "all"}>
+          {title && (
+            <h3 className="flex items-center justify-between border-b border-border bg-secondary/40 px-5 py-2 text-xs font-medium text-muted-foreground">
+              {title}
+              <span className="tabular-nums">{items.length}</span>
+            </h3>
+          )}
+          {items.length === 0 ? (
+            <p className="px-5 py-6 text-center text-sm text-muted-foreground">Nobody here yet.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {items.map((e) => (
+                <li key={e._id} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{e.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{[e.employeeId, e.email, e.mobile].filter(Boolean).join(", ")}</span>
                   </span>
-                  <span className="block truncate text-xs text-muted-foreground">{[e.employeeId, e.email, e.mobile].filter(Boolean).join(", ")}</span>
-                </span>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {e.persona === "sales" ? `${e.added} added, ${e.addedWon} converted` : `${e.active} active, ${e.won} won`}
-                </span>
-                <Select value={e.persona} disabled={busy} onValueChange={(next) => next !== e.persona && changeRole(e, next)}>
-                  <SelectTrigger size="sm" aria-label={`Change ${e.name}'s role`} className="w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent align="end">
-                    {(config.personas || []).map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <div className="flex gap-1">
-                  <Button size="icon-sm" variant="ghost" aria-label={`Reset ${e.name}'s password`} onClick={() => setResetting(e)}>
-                    <Key />
-                  </Button>
-                  <Button size="icon-sm" variant="ghost" aria-label={`Remove ${e.name}`} className="text-muted-foreground hover:text-destructive" onClick={() => setRemoving(e)}>
-                    <Trash />
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-
-      <AddEmployee onAdded={reload} />
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {e.persona === "sales" ? `${e.added} added, ${e.addedWon} converted` : `${e.active} active, ${e.won} won`}
+                  </span>
+                  <Select value={e.persona} disabled={busy} onValueChange={(next) => next !== e.persona && changeRole(e, next)}>
+                    <SelectTrigger size="sm" aria-label={`Change ${e.name}'s role`} className="w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="end">
+                      {(config.personas || []).map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="flex gap-1">
+                    <Button size="icon-sm" variant="ghost" aria-label={`Reset ${e.name}'s password`} onClick={() => setResetting(e)}>
+                      <Key />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Remove ${e.name}`} className="text-muted-foreground hover:text-destructive" onClick={() => setRemoving(e)}>
+                      <Trash />
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
 
       <ConfirmDialog
         open={Boolean(removing)}
@@ -253,61 +281,34 @@ function Employees() {
   );
 }
 
-function Admins() {
+function AdminList({ list, reload }) {
   const { staff } = useAdmin();
-  const { data, error, loading, reload } = useAdminData("admin/admins");
-  const [v, setV] = useState({ admin_Name: "", admin_Email: "", password: "" });
   const [target, setTarget] = useState(null);
   const [busy, run] = useSubmit();
 
   return (
-    <Panel title="Admins" description="Full access: every lead, customers, exports and this page." bodyClassName="p-0">
-      <ErrorNote error={error} onRetry={reload} />
-      {loading && !data ? (
-        <LoadingRows rows={2} />
-      ) : (
-        <ul className="divide-y divide-border">
-          {(data?.data || []).map((a) => {
-            const me = String(a._id) === staff.id;
-            return (
-              <li key={a._id} className="flex items-center gap-4 px-5 py-3.5">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {a.admin_Name} {me && <span className="font-normal text-muted-foreground">(you)</span>}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">{a.admin_Email}</span>
+    <>
+      <ul className="divide-y divide-border">
+        {list.map((a) => {
+          const me = String(a._id) === staff.id;
+          return (
+            <li key={a._id} className="flex items-center gap-4 px-5 py-3.5">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">
+                  {a.admin_Name} {me && <span className="font-normal text-muted-foreground">(you)</span>}
                 </span>
-                <span className="hidden text-xs text-muted-foreground sm:block">Added {timeAgo(a.createdAt)}</span>
-                {!me && (
-                  <Button size="icon-sm" variant="ghost" aria-label={`Remove ${a.admin_Name}`} className="text-muted-foreground hover:text-destructive" onClick={() => setTarget(a)}>
-                    <Trash />
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (v.password.length < 8) return toast.error("Use a password of at least 8 characters.");
-          run(async () => {
-            await adminFetch("createAdmin", { method: "POST", body: v });
-            toast.success(`${v.admin_Name} is now an admin`);
-            setV({ admin_Name: "", admin_Email: "", password: "" });
-            reload();
-          });
-        }}
-        className="grid gap-3 border-t border-border p-5 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
-      >
-        <Field label="Name" required value={v.admin_Name} onChange={(e) => setV({ ...v, admin_Name: e.target.value })} autoComplete="off" />
-        <Field label="Email" type="email" required value={v.admin_Email} onChange={(e) => setV({ ...v, admin_Email: e.target.value })} autoComplete="off" />
-        <Field label="Password" type="password" required value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} autoComplete="new-password" />
-        <Button type="submit" variant="outline" disabled={busy}>
-          {busy ? <SpinnerGap className="animate-spin" /> : <UserPlus />} Add admin
-        </Button>
-      </form>
+                <span className="block truncate text-xs text-muted-foreground">{a.admin_Email}</span>
+              </span>
+              <span className="hidden text-xs text-muted-foreground sm:block">Added {timeAgo(a.createdAt)}</span>
+              {!me && (
+                <Button size="icon-sm" variant="ghost" aria-label={`Remove ${a.admin_Name}`} className="text-muted-foreground hover:text-destructive" onClick={() => setTarget(a)}>
+                  <Trash />
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       <ConfirmDialog
         open={Boolean(target)}
         title={`Remove ${target?.admin_Name}?`}
@@ -324,6 +325,63 @@ function Admins() {
         }
         onClose={() => setTarget(null)}
       />
+    </>
+  );
+}
+
+function Members() {
+  const router = useRouter();
+  const tab = TABS.find((t) => t.id === router.query.tab) || TABS[0];
+  const employees = useAdminData("admin/employees");
+  const admins = useAdminData("admin/admins");
+  const [adding, setAdding] = useState(null);
+  const staffList = employees.data?.data || [];
+  const adminList = admins.data?.data || [];
+  const countOf = (t) => (t.personas ? staffList.filter((e) => t.personas.includes(e.persona)).length : adminList.length);
+  const current = tab.id === "admins" ? admins : employees;
+  const members = tab.personas ? staffList.filter((e) => tab.personas.includes(e.persona)) : adminList;
+  const open = adding === tab.id;
+
+  const pick = (id) => router.replace({ pathname: router.pathname, query: id === TABS[0].id ? {} : { tab: id } }, undefined, { shallow: true });
+
+  return (
+    <Panel
+      title="Team"
+      actions={
+        <Button size="sm" variant={open ? "ghost" : "outline"} onClick={() => setAdding(open ? null : tab.id)}>
+          {open ? <X /> : <UserPlus />} {open ? "Close" : tab.add}
+        </Button>
+      }
+      bodyClassName="p-0"
+    >
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 pb-4">
+        <Tabs value={tab.id} onValueChange={pick}>
+          <TabsList aria-label="Team members">
+            {TABS.map((t) => (
+              <TabsTrigger key={t.id} value={t.id} className="px-3">
+                {t.label}
+                <span className="text-xs tabular-nums text-muted-foreground">{countOf(t)}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <p className="text-sm text-muted-foreground">{tab.hint}</p>
+      </div>
+      {open && (
+        <div className="border-b border-border bg-secondary/30 p-5">
+          {tab.personas ? <AddEmployee key={tab.id} personas={tab.personas} onAdded={employees.reload} /> : <AddAdmin onAdded={admins.reload} />}
+        </div>
+      )}
+      <ErrorNote error={current.error} onRetry={current.reload} />
+      {current.loading && !current.data ? (
+        <LoadingRows rows={3} />
+      ) : members.length === 0 && tab.id !== "ops" ? (
+        <p className="px-5 py-8 text-center text-sm text-muted-foreground">Nobody here yet. Use {tab.add.toLowerCase()} above.</p>
+      ) : tab.personas ? (
+        <EmployeeList list={members} groups={tab.personas.length > 1 ? tab.personas : null} reload={employees.reload} />
+      ) : (
+        <AdminList list={members} reload={admins.reload} />
+      )}
     </Panel>
   );
 }
@@ -331,6 +389,7 @@ function Admins() {
 function MyAccount() {
   const { staff, isAdmin, config } = useAdmin();
   const [v, setV] = useState({ current: "", next: "", confirm: "" });
+  const [changing, setChanging] = useState(false);
   const [busy, run] = useSubmit();
   return (
     <Panel title="Your account">
@@ -352,6 +411,10 @@ function MyAccount() {
       </dl>
       {staff.platform ? (
         <p className="border-t border-border pt-5 text-sm text-muted-foreground">Developer account. Its username and password come from PLATFORM_MANAGER_USERNAME and PLATFORM_MANAGER_PASSWORD.</p>
+      ) : !changing ? (
+        <Button variant="outline" size="sm" onClick={() => setChanging(true)}>
+          <Key /> Change password
+        </Button>
       ) : (
         <form
           onSubmit={(e) => {
@@ -361,6 +424,7 @@ function MyAccount() {
               await adminFetch("admin/me/password", { method: "PUT", body: { current: v.current, next: v.next } });
               toast.success("Password updated");
               setV({ current: "", next: "", confirm: "" });
+              setChanging(false);
             });
           }}
           className="grid gap-4 border-t border-border pt-5"
@@ -368,9 +432,14 @@ function MyAccount() {
           <Field label="Current password" type="password" required value={v.current} onChange={(e) => setV({ ...v, current: e.target.value })} autoComplete="current-password" />
           <Field label="New password" type="password" required minLength={8} value={v.next} onChange={(e) => setV({ ...v, next: e.target.value })} autoComplete="new-password" />
           <Field label="Repeat new password" type="password" required value={v.confirm} onChange={(e) => setV({ ...v, confirm: e.target.value })} autoComplete="new-password" />
-          <Button type="submit" variant="outline" disabled={busy} className="justify-self-start">
-            {busy && <SpinnerGap className="animate-spin" />} Update password
-          </Button>
+          <div className="flex gap-2">
+            <Button type="submit" variant="outline" disabled={busy}>
+              {busy && <SpinnerGap className="animate-spin" />} Update password
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setChanging(false)}>
+              Cancel
+            </Button>
+          </div>
         </form>
       )}
     </Panel>
@@ -387,9 +456,8 @@ function Team() {
       />
       {isAdmin ? (
         <div className="grid items-start gap-6 xl:grid-cols-3">
-          <div className="grid gap-6 xl:col-span-2">
-            <Employees />
-            <Admins />
+          <div className="xl:col-span-2">
+            <Members />
           </div>
           <MyAccount />
         </div>
