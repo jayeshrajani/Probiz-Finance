@@ -11,6 +11,7 @@ module.exports = (app) => {
   app.get('/api/files/:token', async (req, res) => {
     const link = readFileLink(req.params.token);
     if (!link) return notFound(res);
+    if (link.expired) return res.status(404).json({ message: 'This link has expired. Open the document again from the admin panel.', status: 404 });
     const objectPath = link.path;
     // Errors are handled here because the router would log the request path, which contains the link token.
     let file = null;

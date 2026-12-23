@@ -95,12 +95,48 @@ function splitFields(fields, labels = {}) {
 
 const CO_LABELS = Object.fromEntries(CO_APPLICANT_FILES.map((f) => [f.name, f.label]));
 
-function DocList({ files }) {
+// The stored path inside a signed link; it stays the same when the link is reissued.
+function linkPath(url) {
+  try {
+    return JSON.parse(atob(url.split("/").pop().split(".")[0].replace(/-/g, "+").replace(/_/g, "/"))).p;
+  } catch {
+    return null;
+  }
+}
+
+// Signed links expire after a few minutes, so a page left open needs a new one for each document it opens.
+async function openDocument(e, url, leadPath) {
+  if (!url.startsWith("/api/files/")) return;
+  e.preventDefault();
+  // Opened before the request: browsers block pop-ups that are not a direct result of the click.
+  const tab = window.open("", "_blank");
+  if (tab) tab.opener = null;
+  try {
+    const res = await adminFetch(leadPath);
+    const path = linkPath(url);
+    const links = JSON.stringify(res.data).match(/\/api\/files\/[\w.-]+/g) || [];
+    const fresh = path && links.find((l) => linkPath(l) === path);
+    if (!fresh) throw new Error("This document is no longer on the lead. Reload the page.");
+    if (tab) tab.location.replace(fresh);
+    else window.location.assign(fresh);
+  } catch (err) {
+    tab?.close();
+    toast.error(err.message);
+  }
+}
+
+function DocList({ files, leadPath }) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {files.map((f) => (
         <li key={f.url}>
-          <a href={f.url} target="_blank" rel="noreferrer" className="group block overflow-hidden rounded-xl border border-border transition-colors hover:border-foreground/20">
+          <a
+            href={f.url}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => openDocument(e, f.url, leadPath)}
+            className="group block overflow-hidden rounded-xl border border-border transition-colors hover:border-foreground/20"
+          >
             <div className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-secondary">
               <DocThumb url={f.url} label={f.label} />
               {extOf(f.url) && (
@@ -560,13 +596,13 @@ function LeadDetail() {
                 {files.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Ask the customer to share documents on WhatsApp or email if you need them.</p>
                 ) : (
-                  <DocList files={files} />
+                  <DocList files={files} leadPath={`admin/leads/${type}/${id}`} />
                 )}
               </Panel>
 
               {coFiles.length > 0 && (
                 <Panel title="Co-applicant documents" description={`${coFiles.length} uploaded`}>
-                  <DocList files={coFiles} />
+                  <DocList files={coFiles} leadPath={`admin/leads/${type}/${id}`} />
                 </Panel>
               )}
             </>

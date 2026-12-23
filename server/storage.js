@@ -114,7 +114,7 @@ function verifyFileLink(token) {
   return readFileLink(token)?.path || null;
 }
 
-// { path, by } for a valid, unexpired link token, otherwise null.
+// { path, by } for a valid, unexpired link token, { expired: true } for a genuine but expired one, otherwise null.
 function readFileLink(token) {
   const m = LINK_RE.exec(String(token || ''));
   if (!m) return null;
@@ -128,8 +128,9 @@ function readFileLink(token) {
   } catch {
     return null;
   }
-  if (!data || typeof data.p !== 'string' || !Number.isFinite(data.e) || data.e < Date.now() / 1000) return null;
+  if (!data || typeof data.p !== 'string' || !Number.isFinite(data.e)) return null;
   if (!data.p.endsWith(`.${ext}`)) return null;
+  if (data.e < Date.now() / 1000) return { expired: true };
   return { path: data.p, by: data.b && typeof data.b === 'object' ? data.b : null };
 }
 
