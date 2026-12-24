@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import AuthLayout, { AuthLink } from "@/components/templates/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { errorMessage, postJSON } from "@/lib/api";
 import { safeNext, signIn } from "@/lib/use-user";
 import { useT } from "@/lib/i18n";
@@ -31,6 +32,8 @@ function validate(v) {
   if (v.confirmPassword !== v.password) e.confirmPassword = "Passwords don't match";
   return e;
 }
+
+const FieldInput = (props) => (props.type === "password" ? <PasswordInput {...props} /> : <Input {...props} />);
 
 export default function SignUpPage() {
   const t = useT();
@@ -83,7 +86,7 @@ export default function SignUpPage() {
             <label htmlFor={f.name} className="text-sm font-medium">
               {t(f.label)}
             </label>
-            <Input
+            <FieldInput
               id={f.name}
               type={f.type}
               autoComplete={f.autoComplete}

@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import { ArrowRight, Eye, EyeSlash, FileText, SealCheck, SignOut, SpinnerGap, WarningCircle } from "@phosphor-icons/react";
+import { ArrowRight, FileText, SealCheck, SignOut, SpinnerGap, WarningCircle } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import Breadcrumbs from "@/components/blocks/Breadcrumbs";
 import OtpForm, { useOtpAvailable } from "@/components/forms/OtpForm";
 import SiteLayout from "@/components/site/SiteLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { errorMessage, getJSON, getStoredUser, postJSON, sendJSON } from "@/lib/api";
 import { formatINRShort } from "@/lib/format";
 import { signIn, signOut } from "@/lib/use-user";
@@ -45,12 +46,13 @@ function Card({ title, intro, children, className }) {
 
 function Field({ id, label, help, error, ...props }) {
   const t = useT();
+  const Control = props.type === "password" ? PasswordInput : Input;
   return (
     <div className="grid gap-2">
       <label htmlFor={id} className="text-sm font-medium">
         {t(label)}
       </label>
-      <Input id={id} aria-invalid={error ? true : undefined} aria-describedby={error || help ? `${id}-note` : undefined} {...props} />
+      <Control id={id} aria-invalid={error ? true : undefined} aria-describedby={error || help ? `${id}-note` : undefined} {...props} />
       {(error || help) && (
         <p id={`${id}-note`} className={cn("text-xs", error ? "font-medium text-destructive" : "text-muted-foreground")}>
           {t(error || help)}
@@ -175,7 +177,6 @@ function PasswordForm({ hasPassword = true }) {
   const empty = { current: "", next: "", confirm: "" };
   const [values, setValues] = useState(empty);
   const [errors, setErrors] = useState({});
-  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e) {
@@ -202,19 +203,15 @@ function PasswordForm({ hasPassword = true }) {
     setValues((v) => ({ ...v, [name]: e.target.value }));
     setErrors((x) => ({ ...x, [name]: null }));
   };
-  const type = show ? "text" : "password";
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-5">
-      {hasPassword && <Field id="current" label="Current password" type={type} autoComplete="current-password" value={values.current} onChange={set("current")} error={errors.current} />}
-      <Field id="next" label="New password" type={type} autoComplete="new-password" value={values.next} onChange={set("next")} error={errors.next} help="At least 8 characters with upper and lower case, a number and a symbol." />
-      <Field id="confirm" label="Confirm new password" type={type} autoComplete="new-password" value={values.confirm} onChange={set("confirm")} error={errors.confirm} />
-      <div className="flex flex-wrap items-center gap-3">
+      {hasPassword && <Field id="current" label="Current password" type="password" autoComplete="current-password" value={values.current} onChange={set("current")} error={errors.current} />}
+      <Field id="next" label="New password" type="password" autoComplete="new-password" value={values.next} onChange={set("next")} error={errors.next} help="At least 8 characters with upper and lower case, a number and a symbol." />
+      <Field id="confirm" label="Confirm new password" type="password" autoComplete="new-password" value={values.confirm} onChange={set("confirm")} error={errors.confirm} />
+      <div>
         <Button type="submit" disabled={busy}>
           {busy ? <SpinnerGap className="animate-spin" /> : null} {t("Update password")}
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => setShow((v) => !v)}>
-          {show ? <EyeSlash /> : <Eye />} {show ? t("Hide passwords") : t("Show passwords")}
         </Button>
       </div>
     </form>

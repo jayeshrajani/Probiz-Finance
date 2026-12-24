@@ -9,6 +9,7 @@ import { ConfirmDialog, ErrorNote, LoadingRows, PageHeader, Panel } from "@/comp
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fieldBase } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { adminFetch, timeAgo, useAdminData } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,7 @@ function Field({ label, className, ...props }) {
   return (
     <label className={cn("grid gap-1.5 text-sm font-medium", className)}>
       {label}
-      <input className={field} {...props} />
+      {props.type === "password" ? <PasswordInput aria-label={label} {...props} className="h-10 text-sm" /> : <input className={field} {...props} />}
     </label>
   );
 }
@@ -118,7 +119,7 @@ function AddEmployee({ personas, onAdded }) {
       </div>
       <Field label="Mobile" type="tel" required value={v.mobile} onChange={set("mobile")} autoComplete="off" />
       <Field label="Employee ID" required value={v.employeeId} onChange={set("employeeId")} placeholder="PBZ-003" autoComplete="off" />
-      <Field label="Temporary password" type="password" required minLength={8} value={v.password} onChange={set("password")} autoComplete="new-password" />
+      <Field label="Temporary password" type="password" copyable required minLength={8} value={v.password} onChange={set("password")} autoComplete="new-password" />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <Button type="submit" disabled={busy}>
           {busy ? <SpinnerGap className="animate-spin" /> : <UserPlus />} Add employee
@@ -153,7 +154,7 @@ function AddAdmin({ onAdded }) {
     >
       <Field label="Name" required value={v.admin_Name} onChange={(e) => setV({ ...v, admin_Name: e.target.value })} autoComplete="off" />
       <Field label="Email" type="email" required value={v.admin_Email} onChange={(e) => setV({ ...v, admin_Email: e.target.value })} autoComplete="off" />
-      <Field label="Password" type="password" required value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} autoComplete="new-password" />
+      <Field label="Password" type="password" copyable required value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} autoComplete="new-password" />
       <Button type="submit" disabled={busy}>
         {busy ? <SpinnerGap className="animate-spin" /> : <UserPlus />} Add admin
       </Button>
@@ -297,9 +298,17 @@ function EmployeeList({ list, groups, reload, hrStaff = [], managedCount }) {
               <DialogTitle>Reset {resetting?.name}'s password</DialogTitle>
               <DialogDescription>They'll use the new password next time they sign in.</DialogDescription>
             </DialogHeader>
-            <Field label="New password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" autoFocus />
+            <Field label="New password" type="password" copyable required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" autoFocus />
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setResetting(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setResetting(null);
+                  setPassword("");
+                }}
+              >
                 Cancel
               </Button>
               <Button type="submit" size="sm" disabled={busy}>
